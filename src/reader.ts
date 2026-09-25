@@ -149,7 +149,8 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 	const sharedFormulas = new Map<string, { formula: string; row: number; col: number }>()
 
 	for (const row of elements(sheetData, 'row')) {
-		const rAttr = attr(row.attrs, 'r')
+		// Un `r` vacío se trata como ausente, igual que antes de validar este atributo.
+		const rAttr = attr(row.attrs, 'r') || null
 		let rowNum = lastRow + 1
 		if (rAttr != null) {
 			rowNum = /^\d+$/.test(rAttr) ? +rAttr : Number.NaN
@@ -157,25 +158,36 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				throw new Error(`Fila inválida en la hoja "${sheet.name}": r="${rAttr}"`)
 			}
 		}
-		lastRow = rowNum
+		// Sin `r` en el <row>, la primera celda fija la fila con su propio número (si lo trae);
+		// a partir de ahí las demás deben coincidir, como cuando la fija el <row>.
+		let rowFixed = rAttr != null
 
 		let lastCol = 0
 		for (const { attrs, inner } of elements(row.inner, 'c')) {
-			const rawRef = attr(attrs, 'r')
+			const rawRef = attr(attrs, 'r') || null
 			let col: number
 			if (rawRef != null) {
 				const m = /^([A-Za-z]+)(\d*)$/.exec(rawRef)
 				if (!m) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
 				col = nameToCol(m[1])
-				// Excel no lo produce, pero un archivo manipulado puede situar `<c r="A5">` dentro de
-				// `<row r="1">`; antes se tomaba la fila del <row> y se ignoraba la de la celda.
-				if (m[2] && +m[2] !== rowNum) {
-					throw new Error(`La celda "${rawRef}" no pertenece a la fila ${rowNum} de la hoja "${sheet.name}"`)
+				if (m[2]) {
+					const cellRow = +m[2]
+					if (!rowFixed && lastCol === 0) {
+						if (!(cellRow >= 1 && cellRow <= MAX_ROWS)) {
+							throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+						}
+						rowNum = cellRow
+					} else if (cellRow !== rowNum) {
+						// Excel no lo produce, pero un archivo manipulado puede situar `<c r="A5">` dentro de
+						// `<row r="1">`; antes se tomaba la fila del <row> y se ignoraba la de la celda.
+						throw new Error(`La celda "${rawRef}" no pertenece a la fila ${rowNum} de la hoja "${sheet.name}"`)
+					}
 				}
 			} else {
 				col = lastCol + 1
 			}
 			lastCol = col
+			rowFixed = true
 			const ref = rawRef ?? colToName(col) + rowNum
 
 			const type = attr(attrs, 't') ?? 'n'
@@ -221,6 +233,7 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				sheet.setCellAt(rowNum, col, formula ? { value, formula } : value)
 			}
 		}
+		lastRow = rowNum
 	}
 }
 

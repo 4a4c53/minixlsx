@@ -260,6 +260,40 @@ describe('referencias de fila y celda corruptas', () => {
 		assert.equal(readA1(worksheet('<row r="1"><c r="A"><v>7</v></c></row>')), 7)
 	})
 
+	test('un <row> sin r toma la fila de su primera celda, no la correlativa', () => {
+		const xml = worksheet('<row><c r="A1"><v>1</v></c></row><row><c r="A3"><v>3</v></c><c><v>4</v></c></row>')
+		const sheet = read(buildXlsx({ workbookXml: workbook(), sheetXml: xml })).sheet('S')
+		assert.ok(sheet)
+		assert.deepEqual(sheet.toRows(), [
+			[1, null],
+			[null, null],
+			[3, 4],
+		])
+		// La fila siguiente sin r continúa desde la fila fijada por la celda.
+		const next = worksheet('<row><c r="B5"><v>5</v></c></row><row><c><v>6</v></c></row>')
+		assert.equal(
+			read(buildXlsx({ workbookXml: workbook(), sheetXml: next }))
+				.sheet('S')
+				?.cell('A6'),
+			6,
+		)
+	})
+
+	test('en un <row> sin r, una celda posterior con otra fila se rechaza', () => {
+		const xml = worksheet('<row><c r="A2"><v>1</v></c><c r="B3"><v>2</v></c></row>')
+		assert.throws(() => readA1(xml), /La celda "B3" no pertenece a la fila 2 de la hoja "S"/)
+		assert.throws(() => readA1(worksheet('<row><c r="A0"><v>1</v></c></row>')), /Referencia de celda inválida/)
+	})
+
+	test('un atributo r vacío en fila o celda equivale a no tenerlo', () => {
+		const xml = worksheet('<row r=""><c r=""><v>1</v></c><c r=""><v>2</v></c></row><row r=""><c><v>3</v></c></row>')
+		const sheet = read(buildXlsx({ workbookXml: workbook(), sheetXml: xml })).sheet('S')
+		assert.deepEqual(sheet?.toRows(), [
+			[1, 2],
+			[3, null],
+		])
+	})
+
 	test('las filas y celdas sin atributo r se numeran de forma correlativa', () => {
 		const wb = read(
 			buildXlsx({
