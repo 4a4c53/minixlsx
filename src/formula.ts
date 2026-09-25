@@ -10,14 +10,16 @@ import { colToName, MAX_COLS, MAX_ROWS, nameToCol } from '#minixlsx/utils'
 //   3. segmento entre corchetes [...]                        → se copia tal cual
 //   4. referencia de celda [$]COL[$]FILA                     → se desplaza
 //   5. rango de columnas completas [$]COL:[$]COL             → se desplaza
+//   6. rango de filas completas [$]FILA:[$]FILA              → se desplaza
 // Los corchetes cubren las referencias estructuradas de tabla (`Tabla[[#This Row],[Col1]]`),
 // cuyos nombres de columna parecerían referencias de celda, y los índices de libro externo
 // (`[1]Hoja!A1`); en los anidados cada tramo interior se copia por separado. Los lookaround
 // evitan tomar por referencia el final de un nombre de función (LOG10, ATAN2) o de un nombre
-// definido. Las referencias a fila completa (1:1) no se desplazan: sin un parser de fórmulas,
-// un número suelto es ambiguo.
+// definido. En la sintaxis de Excel `:` solo es el operador de rango, así que `N:M` entre
+// números es siempre un rango de filas; los lookaround excluyen además `.` para no partir un
+// decimal.
 const TOKEN =
-	/"(?:[^"]|"")*"|'(?:[^']|'')*'|\[[^[\]]*\]|(?<![\w.$])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![\w(])|(?<![\w.$])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(])/g
+	/"(?:[^"]|"")*"|'(?:[^']|'')*'|\[[^[\]]*\]|(?<![\w.$])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![\w(])|(?<![\w.$])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(])|(?<![\w.$:])(\$?)(\d{1,7}):(\$?)(\d{1,7})(?![\w(.:])/g
 
 const REF_ERROR = '#REF!'
 
@@ -56,6 +58,8 @@ export function shiftFormula(formula: string, dr: number, dc: number): string {
 			rc1?: string,
 			rcAbs2?: string,
 			rc2?: string,
+			_rrAbs?: string,
+			rr1?: string,
 		) => {
 			if (cName != null) {
 				const col = shiftCol(cName, cAbs ?? '', dc)
@@ -65,6 +69,11 @@ export function shiftFormula(formula: string, dr: number, dc: number): string {
 			if (rc1 != null) {
 				const a = shiftCol(rc1, rcAbs ?? '', dc)
 				const b = shiftCol(rc2 ?? '', rcAbs2 ?? '', dc)
+				return a != null && b != null ? `${a}:${b}` : REF_ERROR
+			}
+			if (rr1 != null) {
+				// Rango de filas: cada extremo se desplaza por separado, conservando su `$`.
+				const [a, b] = m.split(':').map((p) => (p[0] === '$' ? shiftRow(p.slice(1), '$', dr) : shiftRow(p, '', dr)))
 				return a != null && b != null ? `${a}:${b}` : REF_ERROR
 			}
 			return m

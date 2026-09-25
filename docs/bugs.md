@@ -14,10 +14,9 @@ la rama. Ordenados por impacto en usuarios reales.
   Con `<f t="shared" ref="A1:A2" si="0">B1*2</f>` en A1 y `<f t="shared" si="0"/>` en A2,
   `formula('A2')` devolvía `null`. **Corregido** en `claude/fix-remaining-bugs`:
   `src/formula.ts` desplaza las referencias relativas de la maestra (literales y nombres
-  de hoja intactos, absolutas conservadas, rangos de columna desplazados, `#REF!` si
-  sale de la cuadrícula, referencias estructuradas de tabla como `Tabla[[#This Row],[Col1]]`
-  intactas). Limitación conocida: los rangos de fila completa (`1:1`) no se desplazan,
-  porque un número suelto es ambiguo sin un parser de fórmulas.
+  de hoja intactos, absolutas conservadas, rangos de columna (`A:A`) y de fila (`1:1`)
+  completas desplazados, referencias estructuradas de tabla como
+  `Tabla[[#This Row],[Col1]]` intactas, `#REF!` si sale de la cuadrícula).
 - [ ] **Los errores de celda (`t="e"`) llegan como `string`.** *Verificado.* `#DIV/0!` es
   indistinguible de un texto literal. **Pendiente de decisión:** PR #2 lo documentó en el
   README como conversión con pérdida deliberada y lo fijó con tests. Resolverlo exige

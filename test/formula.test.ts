@@ -21,9 +21,15 @@ describe('shiftFormula', () => {
 		assert.equal(shiftFormula('Total1+tax.A1', 1, 1), 'Total1+tax.A1')
 	})
 
-	test('desplaza rangos de columna completa y deja los de fila completa', () => {
+	test('desplaza rangos de columna completa y de fila completa', () => {
 		assert.equal(shiftFormula('SUM(A:A)+SUM($B:$B)', 5, 2), 'SUM(C:C)+SUM($B:$B)')
-		assert.equal(shiftFormula('SUM(1:1)', 5, 2), 'SUM(1:1)')
+		assert.equal(shiftFormula('SUM(1:1)', 5, 2), 'SUM(6:6)')
+		assert.equal(shiftFormula('SUM($1:$1)+SUM(1:$3)+Datos!2:4', 1, 0), 'SUM($1:$1)+SUM(2:$3)+Datos!3:5')
+	})
+
+	test('un rango de filas no se confunde con números ni con referencias de celda', () => {
+		assert.equal(shiftFormula('A1:B2+1.5+3*2', 1, 0), 'A2:B3+1.5+3*2')
+		assert.equal(shiftFormula('"1:1"&1:1', 1, 0), '"1:1"&2:2')
 	})
 
 	test('una referencia que sale de la cuadrícula se convierte en #REF!', () => {
@@ -32,6 +38,8 @@ describe('shiftFormula', () => {
 		assert.equal(shiftFormula('XFD1', 0, 1), '#REF!')
 		assert.equal(shiftFormula('A1048576', 1, 0), '#REF!')
 		assert.equal(shiftFormula('A:A', 0, -1), '#REF!')
+		assert.equal(shiftFormula('SUM(1:1)', -1, 0), 'SUM(#REF!)')
+		assert.equal(shiftFormula('1048576:1048576', 1, 0), '#REF!')
 	})
 
 	test('no toca las referencias estructuradas de tabla ni los índices de libro externo', () => {
