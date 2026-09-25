@@ -49,6 +49,12 @@ export class Sheet {
 	/** @internal */ _maxCol = 0
 	/** @internal Última fila ocupada por addRow(), aunque estuviera vacía: reserva su sitio. */
 	_reservedRow = 0
+	/**
+	 * @internal Al borrar la celda que definía el máximo las dimensiones quedan pendientes de
+	 * recalcular. Recorrer todas las celdas en cada borrado haría cuadrático vaciar una hoja
+	 * desde el final; en su lugar se recalcula una sola vez, cuando algo las consulta.
+	 */
+	_boundsDirty = false
 
 	constructor(name: string) {
 		this.name = name
@@ -79,18 +85,22 @@ export class Sheet {
 		}
 		const key = `${row},${col}`
 		if (cell.value == null && !cell.formula) {
-			// Si la celda borrada era la que definía el máximo, las dimensiones se recalculan.
-			if (this._cells.delete(key) && (row === this._maxRow || col === this._maxCol)) this._recomputeBounds()
+			// Si la celda borrada era la que definía el máximo, las dimensiones se recalculan (en diferido).
+			if (this._cells.delete(key) && (row === this._maxRow || col === this._maxCol)) this._boundsDirty = true
 			return this
 		}
 		this._cells.set(key, cell)
+		// Con las dimensiones pendientes, _maxRow/_maxCol son cotas superiores del rango real;
+		// ampliarlas aquí sigue siendo correcto y el recálculo diferido dará el mismo resultado.
 		if (row > this._maxRow) this._maxRow = row
 		if (col > this._maxCol) this._maxCol = col
 		return this
 	}
 
 	/** @internal Recalcula rowCount/colCount a partir de las celdas pobladas y las filas reservadas. */
-	_recomputeBounds(): void {
+	_bounds(): void {
+		if (!this._boundsDirty) return
+		this._boundsDirty = false
 		let maxRow = this._reservedRow
 		let maxCol = 0
 		for (const key of this._cells.keys()) {
@@ -106,6 +116,7 @@ export class Sheet {
 
 	/** Añade una fila al final. Los huecos se indican con null/undefined. */
 	addRow(values: CellInput[]): this {
+		this._bounds()
 		const row = this._maxRow + 1
 		values.forEach((v, i) => {
 			if (v != null) this.setCellAt(row, i + 1, v)
@@ -139,16 +150,19 @@ export class Sheet {
 	}
 
 	get rowCount(): number {
+		this._bounds()
 		return this._maxRow
 	}
 
 	get colCount(): number {
+		this._bounds()
 		return this._maxCol
 	}
 
 	/** @internal Rechaza materializar un rango denso mayor que `maxCells`. */
 	_checkDense(maxCells: number): void {
 		if (!(maxCells > 0)) throw new RangeError('maxCells debe ser un número positivo')
+		this._bounds()
 		const cells = this._maxRow * this._maxCol
 		if (cells > maxCells) {
 			throw new RangeError(

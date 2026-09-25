@@ -44,6 +44,28 @@ describe('dimensiones de la hoja', () => {
 		assert.equal(s.colCount, 3)
 	})
 
+	test('vaciar una hoja grande desde el final no recalcula las dimensiones en cada borrado', () => {
+		const s = newSheet()
+		const cols = 2000
+		for (let c = 1; c <= cols; c++) for (let r = 1; r <= 10; r++) s.setCellAt(r, c, 1)
+		// Cada borrado toca la última fila o columna; con un recálculo por borrado esto tardaría segundos.
+		const t0 = performance.now()
+		for (let c = cols; c > 1; c--) for (let r = 10; r >= 1; r--) s.setCellAt(r, c, null)
+		s.setCellAt(10, 1, null)
+		assert.ok(performance.now() - t0 < 2000)
+		assert.equal(s.rowCount, 9)
+		assert.equal(s.colCount, 1)
+		// Escribir con el recálculo pendiente sigue dando dimensiones exactas.
+		s.setCellAt(3, 1, null)
+		s.setCellAt(2, 5, 'x')
+		assert.equal(s.rowCount, 9)
+		assert.equal(s.colCount, 5)
+		s.setCellAt(9, 1, null)
+		s.setCellAt(12, 1, 'y')
+		assert.equal(s.rowCount, 12)
+		assert.equal(s.colCount, 5)
+	})
+
 	test('las filas reservadas por addRow se conservan aunque se borren sus celdas', () => {
 		const s = newSheet()
 		s.addRow([null, null]) // fila 1 vacía, reservada
