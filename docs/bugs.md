@@ -15,8 +15,9 @@ la rama. Ordenados por impacto en usuarios reales.
   `formula('A2')` devolvía `null`. **Corregido** en `claude/fix-remaining-bugs`:
   `src/formula.ts` desplaza las referencias relativas de la maestra (literales y nombres
   de hoja intactos, absolutas conservadas, rangos de columna desplazados, `#REF!` si
-  sale de la cuadrícula). Limitación conocida: los rangos de fila completa (`1:1`) no se
-  desplazan, porque un número suelto es ambiguo sin un parser de fórmulas.
+  sale de la cuadrícula, referencias estructuradas de tabla como `Tabla[[#This Row],[Col1]]`
+  intactas). Limitación conocida: los rangos de fila completa (`1:1`) no se desplazan,
+  porque un número suelto es ambiguo sin un parser de fórmulas.
 - [ ] **Los errores de celda (`t="e"`) llegan como `string`.** *Verificado.* `#DIV/0!` es
   indistinguible de un texto literal. **Pendiente de decisión:** PR #2 lo documentó en el
   README como conversión con pérdida deliberada y lo fijó con tests. Resolverlo exige
@@ -24,7 +25,9 @@ la rama. Ordenados por impacto en usuarios reales.
   consumidores TypeScript. Conviene decidirlo para una versión mayor, no como parche.
 - [x] **Mensajes con `NaN` y sin hoja.** *Verificado.* `<row r="abc">` producía
   `Coordenadas de celda inválidas: fila NaN, columna 1`. **Corregido:** el lector valida
-  `r` y lanza `Fila inválida en la hoja "S": r="abc"`.
+  `r` y lanza `Fila inválida en la hoja "S": r="abc"`. Un `r` vacío o ausente sigue
+  aceptándose: la fila la fija entonces la primera celda que traiga número, o la
+  correlativa si ninguna lo trae.
 - [x] **`sst[+vText]` fuera de rango devuelve `null` en silencio.** **Corregido:** un
   índice inexistente o no numérico lanza `Índice de cadena compartida fuera de rango en
   A1 (hoja "S")`.
@@ -54,8 +57,9 @@ la rama. Ordenados por impacto en usuarios reales.
   hoja `Datos`, `sheet('datos')` devolvía `null`. **Corregido:** la búsqueda por nombre no
   distingue mayúsculas, igual que Excel y que la validación de `addSheet`.
 - [x] **`rowCount` y `colCount` no decrecen** al borrar celdas con `null`. **Corregido:**
-  al borrar la celda que definía el máximo se recalculan a partir de las celdas
-  pobladas. Las filas añadidas con `addRow()` conservan su reserva aunque queden vacías,
+  al borrar la celda que definía el máximo quedan pendientes y se recalculan a partir de
+  las celdas pobladas la próxima vez que se consultan (no en cada borrado, para que vaciar
+  una hoja desde el final no sea cuadrático). Las filas añadidas con `addRow()` conservan su reserva aunque queden vacías,
   para que el siguiente `addRow()` siga cayendo debajo.
 - [x] **Cabeceras duplicadas en `toObjects()`** se pisaban entre sí sin aviso.
   **Corregido:** reciben sufijo `_2`, `_3`… saltando los nombres ya ocupados por otras
