@@ -7,13 +7,17 @@ import { colToName, MAX_COLS, MAX_ROWS, nameToCol } from '#minixlsx/utils'
 // Alternativas, en orden:
 //   1. literal de texto "..." (con "" como escape)         → se copia tal cual
 //   2. nombre de hoja entrecomillado '...' (con '' escape)  → se copia tal cual
-//   3. referencia de celda [$]COL[$]FILA                     → se desplaza
-//   4. rango de columnas completas [$]COL:[$]COL             → se desplaza
-// Los lookaround evitan tomar por referencia el final de un nombre de función (LOG10,
-// ATAN2) o de un nombre definido. Las referencias a fila completa (1:1) no se desplazan:
-// sin un parser de fórmulas, un número suelto es ambiguo.
+//   3. segmento entre corchetes [...]                        → se copia tal cual
+//   4. referencia de celda [$]COL[$]FILA                     → se desplaza
+//   5. rango de columnas completas [$]COL:[$]COL             → se desplaza
+// Los corchetes cubren las referencias estructuradas de tabla (`Tabla[[#This Row],[Col1]]`),
+// cuyos nombres de columna parecerían referencias de celda, y los índices de libro externo
+// (`[1]Hoja!A1`); en los anidados cada tramo interior se copia por separado. Los lookaround
+// evitan tomar por referencia el final de un nombre de función (LOG10, ATAN2) o de un nombre
+// definido. Las referencias a fila completa (1:1) no se desplazan: sin un parser de fórmulas,
+// un número suelto es ambiguo.
 const TOKEN =
-	/"(?:[^"]|"")*"|'(?:[^']|'')*'|(?<![\w.$])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![\w(])|(?<![\w.$])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(])/g
+	/"(?:[^"]|"")*"|'(?:[^']|'')*'|\[[^[\]]*\]|(?<![\w.$])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![\w(])|(?<![\w.$])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(])/g
 
 const REF_ERROR = '#REF!'
 

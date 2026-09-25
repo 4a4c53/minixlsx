@@ -34,6 +34,12 @@ describe('shiftFormula', () => {
 		assert.equal(shiftFormula('A:A', 0, -1), '#REF!')
 	})
 
+	test('no toca las referencias estructuradas de tabla ni los índices de libro externo', () => {
+		assert.equal(shiftFormula('Table1[[#This Row],[Col1]]*A1', 1, 0), 'Table1[[#This Row],[Col1]]*A2')
+		assert.equal(shiftFormula('SUM(Table1[Qty1])+[@Col2]', 1, 1), 'SUM(Table1[Qty1])+[@Col2]')
+		assert.equal(shiftFormula('[1]Sheet1!A1', 1, 0), '[1]Sheet1!A2')
+	})
+
 	test('acepta referencias en minúsculas y las normaliza', () => {
 		assert.equal(shiftFormula('sum(a1:b2)', 1, 1), 'sum(B2:C3)')
 	})
