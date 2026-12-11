@@ -1,0 +1,61 @@
+name: Release
+
+# Publica en npm al publicar una release de GitHub. La autenticación usa trusted publishing
+# (OIDC): no hay ningún token guardado en el repositorio, y npm firma la procedencia del
+# paquete, que aparece en npmjs.com como "Built and signed on GitHub Actions".
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      # Necesario para pedir el token OIDC que npm canjea al publicar y para firmar la procedencia.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # La etiqueta de la release debe ser la versión de package.json con prefijo "v" (p. ej. v0.3.0).
+      - name: Check tag matches package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::La etiqueta $TAG no coincide con package.json (v$version)."
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - run: pnpm build
+
+      # Las releases marcadas como pre-release se publican con la dist-tag "next" para no mover "latest".
+      - name: Publish with provenance
+        env:
+          DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
+        run: pnpm publish --provenance --access public --tag "$DIST_TAG" --no-git-checks
