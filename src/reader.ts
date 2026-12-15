@@ -19,7 +19,7 @@ import type { CellValue, Sheet } from '#minixlsx/sheet'
  * `'preserve'` está reservado para una futura versión de minixlsx que conservaría el nombre
  * tal cual, sin sanear ni renombrar automáticamente, permitiendo inspeccionar o reparar el
  * libro después de leerlo. Todavía no está implementado: seleccionarlo lanza un error
- * explícito. El comportamiento predeterminado ('error') de la serie 0.2 no cambiará cuando
+ * explícito. El comportamiento predeterminado ('error') no cambiará cuando
  * 'preserve' se implemente.
  */
 export type InvalidSheetNamesMode = 'error' | 'preserve'
@@ -187,7 +187,7 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 	const { invalidSheetNames = 'error', maxDecompressedSize = MAX_TOTAL_SIZE } = opts
 	if (invalidSheetNames === 'preserve') {
 		throw new Error(
-			'invalidSheetNames: "preserve" todavía no está implementado en minixlsx 0.2. ' +
+			'invalidSheetNames: "preserve" todavía no está implementado en minixlsx. ' +
 				'Use "error" (predeterminado) o consulte el roadmap del proyecto.',
 		)
 	}
