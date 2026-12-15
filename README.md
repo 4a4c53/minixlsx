@@ -247,7 +247,7 @@ interface ReadOptions {
 }
 ```
 
-`'preserve'` is reserved for a future minixlsx version that would keep the original name as-is (still without auto-renaming or sanitizing), so the workbook can be inspected or repaired after loading. It is **not implemented yet** in 0.2 — passing it throws immediately. When it lands, the default will remain `'error'`.
+`'preserve'` is reserved for a future minixlsx version that would keep the original name as-is (still without auto-renaming or sanitizing), so the workbook can be inspected or repaired after loading. It is **not implemented yet** — passing it throws immediately. When it lands, the default will remain `'error'`.
 
 ---
 
