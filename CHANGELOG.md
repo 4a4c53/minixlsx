@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-15
 
 This release hardens `read()` against malicious or corrupt `.xlsx` files. Upgrade if
 your application reads files that come from users or other third parties.
