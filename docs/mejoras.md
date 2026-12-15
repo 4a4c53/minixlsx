@@ -9,7 +9,7 @@ experiencia de desarrollo o la calidad del paquete publicado.
   `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build` en Node 22 y 24 evitaría
   regresiones y validaría el `prepack` antes de publicar.
 - [x] **Cobertura de tests.** Resuelto en PR #2 con `pnpm test:coverage` y umbrales fijados a la cobertura alcanzada.
-- [ ] **`CHANGELOG.md`** siguiendo Keep a Changelog, alimentado por los commits
+- [x] **`CHANGELOG.md`** Resuelto con la versión 0.3.0. Nota original: siguiendo Keep a Changelog, alimentado por los commits
   convencionales que ya exige `.agents/skills/semantic-commits`.
 - [ ] **Prueba de compatibilidad con Excel/LibreOffice.** Un test que abra el archivo con
   LibreOffice headless (`soffice --convert-to csv`) en CI detectaría archivos que Excel
