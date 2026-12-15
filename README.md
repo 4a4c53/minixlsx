@@ -320,6 +320,15 @@ node -C minixlsx-dev examples/demo.ts
 
 The standard `development` condition is avoided on purpose: bundlers such as Vite enable it automatically in dev mode, which would resolve the alias to the unpublished `src/*.ts` files and break consumers.
 
+### Releasing
+
+Releases are published to npm by `.github/workflows/release.yml`, never from a local machine:
+
+1. Bump `version` in `package.json` and merge it into `main`.
+2. Create a GitHub release whose tag is that version prefixed with `v` (e.g. `v0.3.0`). Mark it as a pre-release to publish under the `next` dist-tag instead of `latest`.
+
+The workflow checks that the tag matches `package.json`, runs lint, type checking and tests, builds, and runs `pnpm publish --provenance`. It authenticates with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so no npm token is stored in the repository, and npm shows the signed provenance on the package page as "Built and signed on GitHub Actions".
+
 ---
 
 ## Caveats
