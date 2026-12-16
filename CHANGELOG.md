@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+This release fixes reading and API bugs found after 0.3.0. None of them is a security
+issue. Some fixes change documented behaviour, listed under "Changed": check them if
+your code relies on `rowCount`/`colCount`, repeated headers in `toObjects()`, the case
+of sheet names, or dates before 1900.
+
+### Added
+
+- `isSheetNameError()` and the `SheetNameError` and `SheetNameRule` types are exported
+  from the package.
+
+### Fixed
+
+- Files whose elements carry a namespace prefix (`<x:row>`, written by Open XML SDK and
+  other .NET tools) are read normally. They used to come back as an empty sheet with no
+  error.
+- Shared formulas are reconstructed in their dependent cells, so `sheet.formula()`
+  returns the full formula for every cell of a dragged range instead of `null`. Relative
+  references are shifted, absolute references, string literals and sheet names are kept,
+  whole-column (`A:A`) and whole-row (`1:1`) ranges are shifted, structured table
+  references such as `Table1[[#This Row],[Col1]]` are left untouched, and a reference
+  that falls off the grid becomes `#REF!`.
+- A `<row>` without an `r` attribute takes its number from its first numbered cell, so
+  its cells land in the row their references name. It used to be numbered after the
+  previous row, ignoring the cell references.
+- `isSheetNameError()` recognises only errors created by minixlsx. Any `Error` with a
+  `rule` property used to pass.
+- Members marked `@internal`, such as `Sheet._cells`, no longer appear in the published
+  `.d.ts` files.
+
+### Changed
+
+- `read()` rejects more corrupt files with a descriptive error that names the sheet: a
+  `<row r>` that is not a valid row number (it used to report `fila NaN`), a cell whose
+  `r` belongs to another row, and a shared-string index past the end of the table (it
+  used to read as `null`).
+- `rowCount` and `colCount` shrink when the outermost cell is cleared. They used to only
+  grow. Rows appended with `addRow()` keep their place even when empty, so the next
+  `addRow()` still lands below them. The bounds are recalculated lazily, so clearing a
+  sheet from the end stays linear.
+- `toObjects()` suffixes repeated headers (`_2`, `_3`, …, skipping names already used
+  by other columns). A repeated header used to overwrite the earlier column silently.
+- `Workbook.sheet(name)` ignores case, like Excel and like the uniqueness check in
+  `addSheet()`.
+- Writing a `Date` before 1899-12-30 throws a `RangeError` that names the cell, both for
+  plain values and for cached formula values. Excel shows those dates as `#####`.
+  Reading negative serials, which LibreOffice writes, is still accepted.
+
 ## [0.3.0] - 2026-12-15
 
 This release hardens `read()` against malicious or corrupt `.xlsx` files. Upgrade if
@@ -61,6 +110,7 @@ your application reads files that come from users or other third parties.
 Versions 0.2.0 and earlier were published before this changelog existed. See the
 `v0.2.0` and `v0.1.1` tags for their contents.
 
-[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/4a4c53/minixlsx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/4a4c53/minixlsx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/4a4c53/minixlsx/compare/v0.1.1...v0.2.0
