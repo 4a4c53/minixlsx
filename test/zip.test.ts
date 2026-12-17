@@ -46,6 +46,20 @@ describe('zipSync', () => {
 	})
 })
 
+describe('nivel de compresión de zipSync', () => {
+	test('con nivel 0 las entradas se guardan sin deflate', () => {
+		const data = Buffer.from('a'.repeat(1000))
+		const zipped = zipSync([{ data, name: 'a.txt' }], { level: 0 })
+		assert.equal(zipped.readUInt16LE(8), 0) // método 0: almacenado
+		assert.deepEqual(unzipSync(zipped).get('a.txt'), data)
+		assert.equal(zipSync([{ data, name: 'a.txt' }], { level: 9 }).readUInt16LE(8), 8) // deflate
+	})
+
+	test('un nivel inválido lanza RangeError', () => {
+		assert.throws(() => zipSync([], { level: 10 }), RangeError)
+	})
+})
+
 describe('unzipSync', () => {
 	test('unzip: rechaza datos que no son ZIP', () => {
 		assert.throws(() => unzipSync(Buffer.from('esto no es un zip, obviamente')), /ZIP/)

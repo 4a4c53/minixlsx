@@ -51,8 +51,16 @@ function dosDateTime(d: Date = new Date()): { time: number; date: number } {
 	return { time, date }
 }
 
+export interface ZipOptions {
+	/** Nivel de deflate de 0 (sin comprimir) a 9 (máxima compresión). Predeterminado: 6. */
+	level?: number
+}
+
 /** Empaqueta entradas en un ZIP. */
-export function zipSync(files: ZipEntry[]): Buffer {
+export function zipSync(files: ZipEntry[], { level = 6 }: ZipOptions = {}): Buffer {
+	if (!Number.isInteger(level) || level < 0 || level > 9) {
+		throw new RangeError(`Nivel de compresión inválido: ${level}. Debe ser un entero de 0 a 9`)
+	}
 	if (files.length > 0xffff) {
 		throw new RangeError('No se pueden empaquetar más de 65535 entradas en un ZIP (requeriría ZIP64)')
 	}
@@ -69,7 +77,8 @@ export function zipSync(files: ZipEntry[]): Buffer {
 			throw new RangeError(`La entrada "${name}" supera el límite de 4 GB de ZIP (requeriría ZIP64)`)
 		}
 		const crc = crc32(data)
-		const deflated = zlib.deflateRawSync(data, { level: 6 })
+		// Con nivel 0 se guarda tal cual: deflate solo añadiría cabeceras de bloque.
+		const deflated = level > 0 ? zlib.deflateRawSync(data, { level }) : data
 		const method = deflated.length < data.length ? 8 : 0
 		const payload = method === 8 ? deflated : data
 

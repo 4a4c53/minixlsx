@@ -257,6 +257,50 @@ describe('lectura y escritura en disco', () => {
 	})
 })
 
+describe('nivel de compresión', () => {
+	function sample(): Workbook {
+		const wb = new Workbook()
+		const s = wb.addSheet('Datos')
+		for (let i = 0; i < 500; i++) s.addRow([i, `fila ${i % 7}`, i * 1.5])
+		return wb
+	}
+
+	test('todos los niveles de 0 a 9 producen un libro legible con los mismos datos', () => {
+		const wb = sample()
+		const expected = getSheet(wb, 'Datos').toRows()
+		for (let level = 0; level <= 9; level++) {
+			const s = getSheet(read(wb.toBuffer({ compressionLevel: level })), 'Datos')
+			assert.deepEqual(s.toRows(), expected, `nivel ${level}`)
+		}
+	})
+
+	test('el nivel 0 guarda sin comprimir y el predeterminado equivale al 6', () => {
+		const wb = sample()
+		const stored = wb.toBuffer({ compressionLevel: 0 })
+		const fastest = wb.toBuffer({ compressionLevel: 1 })
+		assert.ok(stored.length > fastest.length)
+		assert.equal(wb.toBuffer().length, wb.toBuffer({ compressionLevel: 6 }).length)
+	})
+
+	test('writeFile acepta las mismas opciones', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'minixlsx-'))
+		try {
+			const path = join(dir, 'rapido.xlsx')
+			sample().writeFile(path, { compressionLevel: 1 })
+			assert.equal(getSheet(readFile(path), 'Datos').cell('B3'), 'fila 2')
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	})
+
+	test('un nivel fuera de 0 a 9 o no entero se rechaza', () => {
+		const wb = sample()
+		for (const level of [-1, 10, 1.5, Number.NaN]) {
+			assert.throws(() => wb.toBuffer({ compressionLevel: level }), /Nivel de compresión inválido/)
+		}
+	})
+})
+
 describe('fidelidad de leer, modificar y escribir', () => {
 	test('un libro escrito por minixlsx sobrevive a un segundo ida y vuelta', () => {
 		const wb = new Workbook()

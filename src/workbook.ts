@@ -13,6 +13,14 @@ const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 const NS_REL_DOC = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 const NS_REL_PKG = 'http://schemas.openxmlformats.org/package/2006/relationships'
 
+export interface WriteOptions {
+	/**
+	 * Nivel de compresión del ZIP, de 0 (sin comprimir) a 9 (máxima). Predeterminado: 6.
+	 * Los niveles bajos escriben bastante más rápido a cambio de un archivo algo mayor.
+	 */
+	compressionLevel?: number
+}
+
 /** Un libro de Excel: colección de hojas que se serializa a .xlsx. */
 export class Workbook {
 	readonly sheets: Sheet[] = []
@@ -43,13 +51,13 @@ export class Workbook {
 	}
 
 	/** Serializa el libro a un Buffer .xlsx. */
-	toBuffer(): Buffer {
-		return buildXlsx(this)
+	toBuffer(opts: WriteOptions = {}): Buffer {
+		return buildXlsx(this, opts)
 	}
 
 	/** Escribe el libro a disco. */
-	writeFile(path: string): this {
-		writeFileSync(path, this.toBuffer())
+	writeFile(path: string, opts: WriteOptions = {}): this {
+		writeFileSync(path, this.toBuffer(opts))
 		return this
 	}
 }
@@ -161,7 +169,7 @@ function stylesXml(): string {
 	)
 }
 
-function buildXlsx(wb: Workbook): Buffer {
+function buildXlsx(wb: Workbook, { compressionLevel }: WriteOptions): Buffer {
 	if (!wb.sheets.length) throw new Error('El libro necesita al menos una hoja')
 
 	// Defensa en profundidad: addSheet() ya valida, pero wb.sheets es mutable desde fuera
@@ -241,5 +249,5 @@ function buildXlsx(wb: Workbook): Buffer {
 		{ data: Buffer.from(stylesXml()), name: 'xl/styles.xml' },
 	]
 
-	return zipSync(entries)
+	return zipSync(entries, { level: compressionLevel })
 }
