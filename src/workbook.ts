@@ -80,76 +80,58 @@ function dateCellAttrs(d: Date): string {
 function sheetToXml(sheet: Sheet, sharedIdx: (s: string) => number): string {
 	// Recorre solo las celdas realmente pobladas (no el rectángulo maxRow×maxCol),
 	// para que hojas dispersas con una celda en una esquina lejana no exploten en coste.
-	const coords = [...sheet._cells.entries()]
-		.map(([key, cell]) => {
-			const [r, c] = key.split(',').map(Number)
-			return { cell, r, c }
-		})
-		.sort((a, b) => a.r - b.r || a.c - b.c)
-
+	// Las celdas ya están agrupadas por fila: basta ordenar las filas y, dentro de cada una, sus columnas.
+	const sheetRows = [...sheet._rows].sort((a, b) => a[0] - b[0])
 	const rows: string[] = []
-	let currentRow = -1
-	let cells: string[] = []
-	const flushRow = (): void => {
-		if (currentRow >= 0 && cells.length) rows.push(`<row r="${currentRow}">${cells.join('')}</row>`)
-	}
+	let minC = Number.POSITIVE_INFINITY
+	let maxC = 0
 
-	for (const { cell, r, c } of coords) {
-		if (r !== currentRow) {
-			flushRow()
-			currentRow = r
-			cells = []
-		}
-		const ref = colToName(c) + r
-		const { value: v, formula } = cell
-		let attrs = ''
-		let inner = ''
+	for (const [r, rowCells] of sheetRows) {
+		const rowEntries = [...rowCells].sort((a, b) => a[0] - b[0])
+		if (rowEntries[0][0] < minC) minC = rowEntries[0][0]
+		if (rowEntries[rowEntries.length - 1][0] > maxC) maxC = rowEntries[rowEntries.length - 1][0]
+		const cells: string[] = []
+		for (const [c, cell] of rowEntries) {
+			const ref = colToName(c) + r
+			const { value: v, formula } = cell
+			let attrs = ''
+			let inner = ''
 
-		if (formula) {
-			inner = `<f>${esc(formula)}</f>`
-			if (typeof v === 'number') inner += `<v>${v}</v>`
-			else if (typeof v === 'string') {
-				attrs = ' t="str"'
-				inner += `<v>${encodeText(v)}</v>`
+			if (formula) {
+				inner = `<f>${esc(formula)}</f>`
+				if (typeof v === 'number') inner += `<v>${v}</v>`
+				else if (typeof v === 'string') {
+					attrs = ' t="str"'
+					inner += `<v>${encodeText(v)}</v>`
+				} else if (typeof v === 'boolean') {
+					attrs = ' t="b"'
+					inner += `<v>${v ? 1 : 0}</v>`
+				} else if (v instanceof Date) {
+					// Sin esta rama el valor cacheado se perdía en silencio: la celda salía
+					// como <f> sin <v> y al releerla el valor era null.
+					attrs = dateCellAttrs(v)
+					inner += `<v>${dateSerial(v, ref)}</v>`
+				}
+			} else if (typeof v === 'number') {
+				inner = `<v>${v}</v>`
 			} else if (typeof v === 'boolean') {
 				attrs = ' t="b"'
-				inner += `<v>${v ? 1 : 0}</v>`
+				inner = `<v>${v ? 1 : 0}</v>`
 			} else if (v instanceof Date) {
-				// Sin esta rama el valor cacheado se perdía en silencio: la celda salía
-				// como <f> sin <v> y al releerla el valor era null.
 				attrs = dateCellAttrs(v)
-				inner += `<v>${dateSerial(v, ref)}</v>`
+				inner = `<v>${dateSerial(v, ref)}</v>`
+			} else {
+				attrs = ' t="s"'
+				inner = `<v>${sharedIdx(String(v))}</v>`
 			}
-		} else if (typeof v === 'number') {
-			inner = `<v>${v}</v>`
-		} else if (typeof v === 'boolean') {
-			attrs = ' t="b"'
-			inner = `<v>${v ? 1 : 0}</v>`
-		} else if (v instanceof Date) {
-			attrs = dateCellAttrs(v)
-			inner = `<v>${dateSerial(v, ref)}</v>`
-		} else {
-			attrs = ' t="s"'
-			inner = `<v>${sharedIdx(String(v))}</v>`
+			cells.push(`<c r="${ref}"${attrs}>${inner}</c>`)
 		}
-		cells.push(`<c r="${ref}"${attrs}>${inner}</c>`)
+		rows.push(`<row r="${r}">${cells.join('')}</row>`)
 	}
-	flushRow()
 
-	let dim = 'A1'
-	if (coords.length) {
-		let minR = coords[0].r
-		let minC = coords[0].c
-		let maxR = minR
-		let maxC = minC
-		for (const { r, c } of coords) {
-			if (r < minR) minR = r
-			if (r > maxR) maxR = r
-			if (c < minC) minC = c
-			if (c > maxC) maxC = c
-		}
-		dim = `${colToName(minC)}${minR}:${colToName(maxC)}${maxR}`
-	}
+	const dim = sheetRows.length
+		? `${colToName(minC)}${sheetRows[0][0]}:${colToName(maxC)}${sheetRows[sheetRows.length - 1][0]}`
+		: 'A1'
 	return `${XML_DECL}<worksheet xmlns="${NS_MAIN}"><dimension ref="${dim}"/><sheetData>${rows.join('')}</sheetData></worksheet>`
 }
 
