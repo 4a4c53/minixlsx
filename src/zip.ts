@@ -1,6 +1,7 @@
 // Lector/escritor ZIP mínimo (suficiente para contenedores OOXML como .xlsx).
 // Usa deflate crudo de node:zlib; no soporta ZIP64 ni cifrado.
-import { deflateRawSync, inflateRawSync } from 'node:zlib'
+// Import de espacio de nombres: un import con nombre de crc32 fallaría al cargar en Node < 22.2.
+import * as zlib from 'node:zlib'
 
 export interface ZipEntry {
 	data: Buffer
@@ -32,11 +33,17 @@ for (let n = 0; n < 256; n++) {
 	CRC_TABLE[n] = c >>> 0
 }
 
-export function crc32(buf: Buffer): number {
+/** @internal CRC-32 en JavaScript; solo se usa cuando node:zlib no trae el suyo (Node < 22.2). */
+export function crc32Js(buf: Buffer): number {
 	let c = 0xffffffff
 	for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
 	return (c ^ 0xffffffff) >>> 0
 }
+
+// zlib.crc32 (Node ≥ 22.2) está implementado en C y es unas cuatro veces más rápido que el
+// bucle en JavaScript, que se mantiene para no excluir a Node 22.0 y 22.1.
+export const crc32: (buf: Buffer) => number =
+	typeof zlib.crc32 === 'function' ? (buf) => zlib.crc32(buf) : crc32Js
 
 function dosDateTime(d: Date = new Date()): { time: number; date: number } {
 	const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
@@ -62,7 +69,7 @@ export function zipSync(files: ZipEntry[]): Buffer {
 			throw new RangeError(`La entrada "${name}" supera el límite de 4 GB de ZIP (requeriría ZIP64)`)
 		}
 		const crc = crc32(data)
-		const deflated = deflateRawSync(data, { level: 6 })
+		const deflated = zlib.deflateRawSync(data, { level: 6 })
 		const method = deflated.length < data.length ? 8 : 0
 		const payload = method === 8 ? deflated : data
 
@@ -174,7 +181,7 @@ export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buf
 			try {
 				// El tope real lo impone zlib sobre la salida efectiva, no sobre el tamaño declarado
 				// (que un archivo malicioso puede falsear): nunca se expande más allá del presupuesto.
-				data = inflateRawSync(raw, { maxOutputLength: Math.min(maxEntrySize, maxTotalSize - total) })
+				data = zlib.inflateRawSync(raw, { maxOutputLength: Math.min(maxEntrySize, maxTotalSize - total) })
 			} catch (err) {
 				throw new Error(`No se pudo descomprimir "${name}": ${err instanceof Error ? err.message : String(err)}`)
 			}

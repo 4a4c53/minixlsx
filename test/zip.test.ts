@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { crc32, unzipSync, zipSync } from '../src/zip.ts'
+import { crc32, crc32Js, unzipSync, zipSync } from '../src/zip.ts'
 
 describe('CRC32', () => {
 	test('crc32 de valores conocidos', () => {
 		assert.equal(crc32(Buffer.from('')), 0)
 		assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926)
+		assert.equal(crc32Js(Buffer.from('')), 0)
+		assert.equal(crc32Js(Buffer.from('123456789')), 0xcbf43926)
+	})
+
+	test('la versión en JavaScript coincide con la nativa', () => {
+		const data = Buffer.from(Array.from({ length: 70_000 }, (_, i) => (i * 7919) % 256))
+		assert.equal(crc32Js(data), crc32(data))
 	})
 })
 
