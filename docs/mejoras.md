@@ -44,8 +44,9 @@ experiencia de desarrollo o la calidad del paquete publicado.
   exportaciones idénticas difieren si cruzan un segundo. Añadir una opción
   `toBuffer({ date })` o una variable de entorno `SOURCE_DATE_EPOCH` para tests y
   builds reproducibles.
-- [ ] **Estructura de `dist/`.** Con `rootDir: "."` la salida queda en `dist/src/…`. Usar
-  `rootDir: "src"` daría `dist/index.js` y simplificaría `exports` e `imports`.
+- [x] **Estructura de `dist/`.** Resuelto en el PR 10: `rootDir: "src"` deja la salida en
+  `dist/index.js`, y el alias `imports` ya no existe. Nota original: con `rootDir: "."` la
+  salida quedaba en `dist/src/…`.
 - [ ] **Aviso de pnpm** sobre `packageManager` y `devEngines.packageManager` en cada
   comando. Ya está documentado como esperado; valorar quitar `packageManager` cuando
   Corepack deje de ser relevante para el equipo.

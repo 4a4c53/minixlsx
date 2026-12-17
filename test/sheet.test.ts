@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { Workbook } from '#minixlsx/index'
+import { Workbook } from '../src/index.ts'
 
-import type { Sheet } from '#minixlsx/index'
+import type { Sheet } from '../src/index.ts'
 
 const newSheet = (): Sheet => new Workbook().addSheet('S')
 

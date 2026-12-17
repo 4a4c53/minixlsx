@@ -1,12 +1,12 @@
 import { writeFileSync } from 'node:fs'
 
-import { Sheet } from '#minixlsx/sheet'
-import { validateSheetName } from '#minixlsx/sheet-name'
-import { colToName, dateToSerial } from '#minixlsx/utils'
-import { encodeText, esc } from '#minixlsx/xml'
-import { zipSync } from '#minixlsx/zip'
+import { Sheet } from './sheet.ts'
+import { validateSheetName } from './sheet-name.ts'
+import { colToName, dateToSerial } from './utils.ts'
+import { encodeText, esc } from './xml.ts'
+import { zipSync } from './zip.ts'
 
-import type { ZipEntry } from '#minixlsx/zip'
+import type { ZipEntry } from './zip.ts'
 
 const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'

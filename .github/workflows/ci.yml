@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, types and coverage
+    name: Lint, types, coverage and package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +34,18 @@ jobs:
 
       # Los umbrales van fijados a la cobertura ya alcanzada, de modo que solo pueda subir.
       - run: pnpm test:coverage
+
+      # Compila y empaqueta igual que al publicar, y revisa el tarball: publint comprueba
+      # package.json y los archivos incluidos; attw, que los tipos se resuelvan en todos los
+      # modos de TypeScript. El paquete es solo ESM a propósito, así que se ignora el aviso
+      # de require() desde CommonJS.
+      - run: pnpm build
+
+      - run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+
+      - run: pnpm dlx publint@0.3.25 run "$RUNNER_TEMP"/pack/*.tgz --strict
+
+      - run: pnpm dlx @arethetypeswrong/cli@0.18.6 "$RUNNER_TEMP"/pack/*.tgz --ignore-rules cjs-resolves-to-esm
 
   test:
     # Las fechas se convierten con componentes de hora local, así que la suite se ejecuta

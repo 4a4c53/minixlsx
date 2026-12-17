@@ -1,4 +1,4 @@
-import { colToName, MAX_COLS, MAX_ROWS, parseRef } from '#minixlsx/utils'
+import { colToName, MAX_COLS, MAX_ROWS, parseRef } from './utils.ts'
 
 /**
  * Límite predeterminado de celdas (filas × columnas) que `toRows()` y `toObjects()` aceptan

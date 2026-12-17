@@ -4,12 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { read, readFile, Workbook } from '#minixlsx/index'
-import { unzipSync } from '#minixlsx/zip'
-
-import type { Sheet } from '#minixlsx/index'
-
+import { read, readFile, Workbook } from '../src/index.ts'
+import { unzipSync } from '../src/zip.ts'
 import { buildXlsx, workbook, worksheet } from './helpers/xlsx.ts'
+
+import type { Sheet } from '../src/index.ts'
 
 function getSheet(wb: Workbook, name: string | number): Sheet {
 	const s = wb.sheet(name)

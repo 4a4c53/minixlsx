@@ -36,9 +36,9 @@
 						"groups": [
 							{ "source": [":NODE:", ":BUN:"], "type": false },
 							":BLANK_LINE:",
-							{ "source": "#minixlsx/**", "type": false },
+							{ "source": ":PATH:", "type": false },
 							":BLANK_LINE:",
-							{ "source": "#minixlsx/**", "type": true },
+							{ "source": ":PATH:", "type": true },
 							":BLANK_LINE:",
 							{ "source": [":NODE:", ":BUN:"], "type": true }
 						]

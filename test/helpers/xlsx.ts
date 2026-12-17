@@ -2,7 +2,7 @@
 // no puede generar (tipos de celda ajenos, nombres inválidos, estilos a medida) para
 // poder ejercitar el lector contra formas del mundo real.
 
-import { zipSync } from '#minixlsx/zip'
+import { zipSync } from '../../src/zip.ts'
 
 export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 export const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'

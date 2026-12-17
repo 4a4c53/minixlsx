@@ -29,7 +29,7 @@ observaciones de lectura del código.
 - Cero dependencias en runtime; solo `node:zlib`, `node:fs` y `Buffer`.
 - Comentarios y mensajes de error en español; README en inglés. Ver [mejoras.md](mejoras.md)
   para la propuesta de unificar el idioma de los errores.
-- Los imports internos usan el alias `#minixlsx/*` con la condición `minixlsx-dev`.
+- Los imports internos usan rutas relativas con extensión `.ts` (`./reader.ts`); `tsc` las reescribe a `.js` al compilar.
 - Cualquier código que parsee contenido del archivo debe usar los helpers lineales de
   `src/xml.ts` (`elements`, `firstElement`, `attr`) y nunca expresiones regulares con
   `[\s\S]*?` sobre el documento completo. Ver [seguridad.md](seguridad.md#1-redos-en-el-parser-xml-basado-en-regex).

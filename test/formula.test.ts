@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { shiftFormula } from '#minixlsx/formula'
+import { shiftFormula } from '../src/formula.ts'
 
 describe('shiftFormula', () => {
 	test('desplaza referencias relativas y respeta las absolutas', () => {

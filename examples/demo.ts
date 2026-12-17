@@ -1,6 +1,6 @@
 // Demo: crear un .xlsx, volver a leerlo y extraer los datos.
 // Ejecutar con: node examples/demo.ts
-import { readFile, Workbook } from '#minixlsx/index'
+import { readFile, Workbook } from '../src/index.ts'
 
 const wb = new Workbook()
 

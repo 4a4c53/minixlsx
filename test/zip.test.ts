@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { crc32, unzipSync, zipSync } from '#minixlsx/zip'
+import { crc32, unzipSync, zipSync } from '../src/zip.ts'
 
 describe('CRC32', () => {
 	test('crc32 de valores conocidos', () => {

@@ -18,33 +18,27 @@
 	"license": "MIT",
 	"author": "José Luis Silva <joseluis@4a4c53.com> (http://4a4c53.com)",
 	"type": "module",
-	"imports": {
-		"#minixlsx/*": {
-			"minixlsx-dev": "./src/*.ts",
-			"default": "./dist/src/*.js"
-		}
-	},
 	"exports": {
 		".": {
-			"types": "./dist/src/index.d.ts",
-			"default": "./dist/src/index.js"
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
 		}
 	},
-	"main": "./dist/src/index.js",
-	"types": "./dist/src/index.d.ts",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
 	"files": [
 		"dist"
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
-		"example": "node --conditions=minixlsx-dev examples/demo.ts",
+		"example": "node examples/demo.ts",
 		"fmt": "biome format --write",
 		"fmt:check": "biome format",
 		"lint": "biome check",
 		"lint:fix": "biome check --write",
 		"prepack": "pnpm build",
-		"test": "node --conditions=minixlsx-dev --test 'test/**/*.test.ts'",
-		"test:coverage": "node --conditions=minixlsx-dev --test --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-lines=99 --test-coverage-branches=93 --test-coverage-functions=100 'test/**/*.test.ts'",
+		"test": "node --test 'test/**/*.test.ts'",
+		"test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-lines=99 --test-coverage-branches=93 --test-coverage-functions=100 'test/**/*.test.ts'",
 		"typecheck": "tsc"
 	},
 	"devDependencies": {

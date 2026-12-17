@@ -294,7 +294,7 @@ pnpm fmt:check
 pnpm lint
 pnpm build
 
-node -C minixlsx-dev examples/demo.ts
+node examples/demo.ts
 ```
 
 ### Toolchain
@@ -305,28 +305,11 @@ The toolchain is pinned in `package.json`:
 - `devEngines.packageManager` — pnpm, with `onFail: "download"` so pnpm fetches the pinned version automatically. Running `npm` commands in this repo fails with `EBADDEVENGINES` by design.
 - `packageManager` — kept alongside `devEngines` for Corepack users. pnpm itself ignores it when `devEngines.packageManager` is present (and prints a warning saying so); that warning is expected. When bumping pnpm, update both fields.
 
-### Internal imports and the `minixlsx-dev` condition
+### Internal imports
 
-Source files import each other through the `#minixlsx/*` subpath alias, declared with [conditional targets](https://nodejs.org/api/packages.html#subpath-imports) in `package.json`:
+Source files import each other with relative paths that keep the `.ts` extension (`import { read } from './reader.ts'`), so Node.js runs them as they are. When building, `tsc` rewrites them to `.js` in the compiled output (`rewriteRelativeImportExtensions`), and the published `.js` and `.d.ts` files only use relative imports. That way the types resolve under every TypeScript `moduleResolution` mode, `node10` included.
 
-```json
-"imports": {
-	"#minixlsx/*": {
-		"minixlsx-dev": "./src/*.ts",
-		"default": "./dist/src/*.js"
-	}
-}
-```
-
-With the `minixlsx-dev` condition active, the alias resolves to the TypeScript sources. By default it resolves to the compiled output in `dist/`, which is what the published package (its `.js` and `.d.ts` files keep the `#minixlsx/*` specifiers) needs — no import-rewriting step at build time.
-
-The pnpm scripts already activate the condition (`node --conditions=minixlsx-dev --test`), and `tsc` picks it up via `customConditions` in `tsconfig.json`. For ad-hoc runs, pass it yourself:
-
-```sh
-node -C minixlsx-dev examples/demo.ts
-```
-
-The standard `development` condition is avoided on purpose: bundlers such as Vite enable it automatically in dev mode, which would resolve the alias to the unpublished `src/*.ts` files and break consumers.
+CI builds and packs the package on every push and checks the tarball with [publint](https://publint.dev) and [Are the Types Wrong?](https://arethetypeswrong.github.io). The package is ESM-only on purpose, so the CommonJS-only `cjs-resolves-to-esm` warning is ignored.
 
 ### Releasing
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { read, Workbook } from '#minixlsx/index'
-import { attr, elements, stripElements, unesc } from '#minixlsx/xml'
-import { unzipSync, zipSync } from '#minixlsx/zip'
+import { read, Workbook } from '../src/index.ts'
+import { attr, elements, stripElements, unesc } from '../src/xml.ts'
+import { unzipSync, zipSync } from '../src/zip.ts'
 
 const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'

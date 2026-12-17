@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 
-import { shiftFormula } from '#minixlsx/formula'
-import { isSheetNameError } from '#minixlsx/sheet-name'
-import { colToName, MAX_ROWS, nameToCol, serialToDate } from '#minixlsx/utils'
-import { Workbook } from '#minixlsx/workbook'
-import { attr, decodeText, elements, firstElement, stripElements, unesc } from '#minixlsx/xml'
-import { MAX_TOTAL_SIZE, unzipSync } from '#minixlsx/zip'
+import { shiftFormula } from './formula.ts'
+import { isSheetNameError } from './sheet-name.ts'
+import { colToName, MAX_ROWS, nameToCol, serialToDate } from './utils.ts'
+import { Workbook } from './workbook.ts'
+import { attr, decodeText, elements, firstElement, stripElements, unesc } from './xml.ts'
+import { MAX_TOTAL_SIZE, unzipSync } from './zip.ts'
 
-import type { CellValue, Sheet } from '#minixlsx/sheet'
+import type { CellValue, Sheet } from './sheet.ts'
 
 /**
  * Qué hacer cuando el archivo contiene un nombre de hoja que viola las reglas de Excel

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { colToName, dateToSerial, nameToCol, parseRef, serialToDate } from '#minixlsx/utils'
+import { colToName, dateToSerial, nameToCol, parseRef, serialToDate } from '../src/utils.ts'
 
 describe('referencias de celdas', () => {
 	test('colToName convierte índices a letras', () => {

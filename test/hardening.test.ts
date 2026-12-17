@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { read, Workbook } from '#minixlsx/index'
-import { colToName, MAX_COLS, MAX_ROWS, nameToCol, parseRef } from '#minixlsx/utils'
-import { unzipSync } from '#minixlsx/zip'
-
+import { read, Workbook } from '../src/index.ts'
+import { colToName, MAX_COLS, MAX_ROWS, nameToCol, parseRef } from '../src/utils.ts'
+import { unzipSync } from '../src/zip.ts'
 import { buildXlsx, buildXlsxWithSheetNames, NS, NSR, XML_DECL } from './helpers/xlsx.ts'
 
 describe('escritura robusta', () => {
