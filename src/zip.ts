@@ -42,8 +42,7 @@ export function crc32Js(buf: Buffer): number {
 
 // zlib.crc32 (Node ≥ 22.2) está implementado en C y es unas cuatro veces más rápido que el
 // bucle en JavaScript, que se mantiene para no excluir a Node 22.0 y 22.1.
-export const crc32: (buf: Buffer) => number =
-	typeof zlib.crc32 === 'function' ? (buf) => zlib.crc32(buf) : crc32Js
+export const crc32: (buf: Buffer) => number = typeof zlib.crc32 === 'function' ? (buf) => zlib.crc32(buf) : crc32Js
 
 function dosDateTime(d: Date = new Date()): { time: number; date: number } {
 	const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
