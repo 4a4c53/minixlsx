@@ -2,7 +2,7 @@
 // compartidas (`<f t="shared" si="N"/>`) que Excel escribe al arrastrar una fórmula: solo
 // la celda maestra lleva el texto; las dependientes se obtienen desplazando las
 // referencias relativas por la diferencia de fila y columna.
-import { colToName, MAX_COLS, MAX_ROWS, nameToCol } from '#minixlsx/utils'
+import { colToName, MAX_COLS, MAX_ROWS, nameToCol } from './utils.ts'
 
 // Alternativas, en orden:
 //   1. literal de texto "..." (con "" como escape)         → se copia tal cual

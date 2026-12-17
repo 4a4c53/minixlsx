@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The published type declarations resolve under every TypeScript `moduleResolution`
+  mode. With `"node"` (`node10`) the whole API used to be typed as `any`, because the
+  `.d.ts` files imported each other through the package's private `#minixlsx/*` alias.
+
 ## [0.4.0] - 2026-12-15
 
 This release fixes reading and API bugs found after 0.3.0. None of them is a security

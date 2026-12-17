@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { attr, decodeText, encodeText, esc, unesc } from '#minixlsx/xml'
+import { attr, decodeText, encodeText, esc, unesc } from '../src/xml.ts'
 
 // Los caracteres de control no se pueden escribir literalmente en el fuente.
 const NUL = String.fromCharCode(0)

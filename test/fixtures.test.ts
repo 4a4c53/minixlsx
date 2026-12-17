@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { read, readFile } from '#minixlsx/index'
-import { unzipSync } from '#minixlsx/zip'
+import { read, readFile } from '../src/index.ts'
+import { unzipSync } from '../src/zip.ts'
 
 // Libros generados por otras implementaciones, no por minixlsx: es la única forma de
 // comprobar que el lector tolera estructuras que nuestro escritor nunca produce.

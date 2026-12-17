@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { isSheetNameError, Workbook } from '#minixlsx/index'
-import { validateSheetName } from '#minixlsx/sheet-name'
+import { isSheetNameError, Workbook } from '../src/index.ts'
+import { validateSheetName } from '../src/sheet-name.ts'
 
 describe('isSheetNameError', () => {
 	test('reconoce los errores producidos por la validación, con su regla', () => {

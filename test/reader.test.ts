@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { read, Workbook } from '#minixlsx/index'
-import { stripElementPrefixes } from '#minixlsx/reader'
-import { zipSync } from '#minixlsx/zip'
-
-import type { CellValue } from '#minixlsx/index'
-
+import { read, Workbook } from '../src/index.ts'
+import { stripElementPrefixes } from '../src/reader.ts'
+import { zipSync } from '../src/zip.ts'
 import { buildXlsx, NS, NSP, NSR, styles, workbook, worksheet, XML_DECL } from './helpers/xlsx.ts'
+
+import type { CellValue } from '../src/index.ts'
 
 /** Lee la celda A1 de un libro de una sola hoja construido a medida. */
 function readA1(sheetXml: string, opts: { stylesXml?: string; sharedStringsXml?: string } = {}): CellValue {
