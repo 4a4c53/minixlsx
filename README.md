@@ -309,6 +309,8 @@ The toolchain is pinned in `package.json`:
 
 Source files import each other with relative paths that keep the `.ts` extension (`import { read } from './reader.ts'`), so Node.js runs them as they are. When building, `tsc` rewrites them to `.js` in the compiled output (`rewriteRelativeImportExtensions`), and the published `.js` and `.d.ts` files only use relative imports. That way the types resolve under every TypeScript `moduleResolution` mode, `node10` included.
 
+CI builds and packs the package on every push and checks the tarball with [publint](https://publint.dev) and [Are the Types Wrong?](https://arethetypeswrong.github.io). The package is ESM-only on purpose, so the CommonJS-only `cjs-resolves-to-esm` warning is ignored.
+
 ### Releasing
 
 Releases are published to npm by `.github/workflows/release.yml`, never from a local machine:
