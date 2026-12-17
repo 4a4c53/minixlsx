@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The compiled files are published at the root of `dist/` (`dist/index.js`) instead of
+  `dist/src/`. Imports of `minixlsx` are unaffected; only code that reached into
+  `minixlsx/dist/src/…` directly needs the new path.
+
 ### Fixed
 
 - The published type declarations resolve under every TypeScript `moduleResolution`
