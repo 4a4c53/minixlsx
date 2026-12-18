@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `toBuffer()` and `writeFile()` take a `compressionLevel` option, from 0 (no
+  compression) to 9. The default stays at 6. Level 1 writes a million-row sheet about
+  25% faster for a file about 11% larger.
+
 ### Changed
+
+- Writing and reading large sheets is faster. Cells are stored grouped by row and the
+  ZIP checksum uses Node's native `crc32` when available (Node 22.2 and later). With a
+  million rows and five columns, building the sheet is about 2.4× faster, `toBuffer()`
+  1.6×, `read()` 1.7× and `toObjects()` 2×, and writing peaks at about 30% less memory.
+  The written files are byte for byte the same.
 
 - The compiled files are published at the root of `dist/` (`dist/index.js`) instead of
   `dist/src/`. Imports of `minixlsx` are unaffected; only code that reached into

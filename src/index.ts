@@ -2,5 +2,5 @@ export { type InvalidSheetNamesMode, MAX_PART_SIZE, type ReadOptions, read, read
 export { type CellInput, type CellValue, DEFAULT_MAX_CELLS, type DenseOptions, Sheet } from './sheet.ts'
 export { isSheetNameError, type SheetNameError, type SheetNameRule } from './sheet-name.ts'
 export { colToName, dateToSerial, MAX_COLS, MAX_ROWS, nameToCol, parseRef, serialToDate } from './utils.ts'
-export { Workbook } from './workbook.ts'
+export { Workbook, type WriteOptions } from './workbook.ts'
 export { MAX_ENTRY_SIZE, MAX_TOTAL_SIZE } from './zip.ts'

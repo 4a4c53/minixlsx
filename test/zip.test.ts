@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { crc32, unzipSync, zipSync } from '../src/zip.ts'
+import { crc32, crc32Js, unzipSync, zipSync } from '../src/zip.ts'
 
 describe('CRC32', () => {
 	test('crc32 de valores conocidos', () => {
 		assert.equal(crc32(Buffer.from('')), 0)
 		assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926)
+		assert.equal(crc32Js(Buffer.from('')), 0)
+		assert.equal(crc32Js(Buffer.from('123456789')), 0xcbf43926)
+	})
+
+	test('la versión en JavaScript coincide con la nativa', () => {
+		const data = Buffer.from(Array.from({ length: 70_000 }, (_, i) => (i * 7919) % 256))
+		assert.equal(crc32Js(data), crc32(data))
 	})
 })
 
@@ -36,6 +43,20 @@ describe('zipSync', () => {
 	test('zip: no admite más de 65535 entradas', () => {
 		const many = Array.from({ length: 65_536 }, (_, i) => ({ data: Buffer.alloc(0), name: `f${i}` }))
 		assert.throws(() => zipSync(many), RangeError)
+	})
+})
+
+describe('nivel de compresión de zipSync', () => {
+	test('con nivel 0 las entradas se guardan sin deflate', () => {
+		const data = Buffer.from('a'.repeat(1000))
+		const zipped = zipSync([{ data, name: 'a.txt' }], { level: 0 })
+		assert.equal(zipped.readUInt16LE(8), 0) // método 0: almacenado
+		assert.deepEqual(unzipSync(zipped).get('a.txt'), data)
+		assert.equal(zipSync([{ data, name: 'a.txt' }], { level: 9 }).readUInt16LE(8), 8) // deflate
+	})
+
+	test('un nivel inválido lanza RangeError', () => {
+		assert.throws(() => zipSync([], { level: 10 }), RangeError)
 	})
 })
 

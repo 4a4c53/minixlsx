@@ -28,14 +28,19 @@ experiencia de desarrollo o la calidad del paquete publicado.
 
 ## Rendimiento
 
-- [ ] **Perfil de lectura.** Tras el cambio al escáner lineal, leer 200 000 filas × 5
+- [x] **Perfil de lectura.** Tras el cambio al escáner lineal, leer 200 000 filas × 5
   columnas tarda ~2,9 s. El coste dominante ahora es `setCellAt` con claves de cadena
   `"fila,col"` y el `Map`. Valorar claves numéricas (`row * 16384 + col`) o un `Map` por fila.
-- [ ] **Escritura.** 200 000 filas tardan ~3–4 s. `sheetToXml` ordena todas las celdas con
+- [x] **Escritura.** 200 000 filas tardan ~3–4 s. `sheetToXml` ordena todas las celdas con
   `sort`; mantener las filas en un `Map<number, Map<number, CellData>>` evitaría el
   `split(',')` y la ordenación global.
-- [ ] **`toObjects()`** es ahora algo más lento que `toRows()` por `Object.fromEntries`.
+- [x] **`toObjects()`** es ahora algo más lento que `toRows()` por `Object.fromEntries`.
   Aceptable, pero si se optimiza `toRows` conviene construir `toObjects` sobre él.
+  *Hecho los tres:* las celdas se guardan en un `Map` por fila, la escritura ordena por filas
+  y `toObjects()` recorre solo las filas pobladas. Con 1 000 000 de filas, construir la hoja
+  pasa de ~6 s a ~2,5 s, `toBuffer()` de ~15 s a ~9 s, `read()` de ~17 s a ~10 s y
+  `toObjects()` de ~3,8 s a ~1,9 s. Además, el CRC usa `zlib.crc32` nativo y
+  `toBuffer({ compressionLevel })` permite elegir el nivel de deflate.
 
 ## Paquete y build
 

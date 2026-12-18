@@ -50,11 +50,11 @@ describe('dimensiones de la hoja', () => {
 		for (let c = 1; c <= cols; c++) for (let r = 1; r <= 10; r++) s.setCellAt(r, c, 1)
 		// Cada borrado toca la última fila o columna; se cuentan los recorridos completos de las
 		// celdas en lugar de medir tiempo, para que el test no dependa de la carga del runner.
-		const keys = s._cells.keys.bind(s._cells)
+		const iterate = s._rows[Symbol.iterator].bind(s._rows)
 		let scans = 0
-		s._cells.keys = () => {
+		s._rows[Symbol.iterator] = () => {
 			scans++
-			return keys()
+			return iterate()
 		}
 		for (let c = cols; c > 1; c--) for (let r = 10; r >= 1; r--) s.setCellAt(r, c, null)
 		s.setCellAt(10, 1, null)

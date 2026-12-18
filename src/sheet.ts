@@ -44,7 +44,12 @@ function normalizeFormula(formula: string | null | undefined): string | null {
  */
 export class Sheet {
 	readonly name: string
-	/** @internal */ _cells = new Map<string, CellData>()
+	/**
+	 * @internal Celdas pobladas agrupadas por fila: fila → (columna → celda). Las claves
+	 * numéricas evitan crear y trocear una cadena "fila,col" en cada acceso, y escribir la
+	 * hoja recorre las filas sin tener que ordenar todas las celdas a la vez.
+	 */
+	_rows = new Map<number, Map<number, CellData>>()
 	/** @internal */ _maxRow = 0
 	/** @internal */ _maxCol = 0
 	/** @internal Última fila ocupada por addRow(), aunque estuviera vacía: reserva su sitio. */
@@ -83,13 +88,20 @@ export class Sheet {
 		if (cell.value instanceof Date && Number.isNaN(cell.value.getTime())) {
 			throw new TypeError('Fecha inválida (Invalid Date) no representable en Excel')
 		}
-		const key = `${row},${col}`
+		let cols = this._rows.get(row)
 		if (cell.value == null && !cell.formula) {
 			// Si la celda borrada era la que definía el máximo, las dimensiones se recalculan (en diferido).
-			if (this._cells.delete(key) && (row === this._maxRow || col === this._maxCol)) this._boundsDirty = true
+			if (cols?.delete(col)) {
+				if (!cols.size) this._rows.delete(row)
+				if (row === this._maxRow || col === this._maxCol) this._boundsDirty = true
+			}
 			return this
 		}
-		this._cells.set(key, cell)
+		if (!cols) {
+			cols = new Map()
+			this._rows.set(row, cols)
+		}
+		cols.set(col, cell)
 		// Con las dimensiones pendientes, _maxRow/_maxCol son cotas superiores del rango real;
 		// ampliarlas aquí sigue siendo correcto y el recálculo diferido dará el mismo resultado.
 		if (row > this._maxRow) this._maxRow = row
@@ -103,12 +115,9 @@ export class Sheet {
 		this._boundsDirty = false
 		let maxRow = this._reservedRow
 		let maxCol = 0
-		for (const key of this._cells.keys()) {
-			const sep = key.indexOf(',')
-			const r = +key.slice(0, sep)
-			const c = +key.slice(sep + 1)
+		for (const [r, cols] of this._rows) {
 			if (r > maxRow) maxRow = r
-			if (c > maxCol) maxCol = c
+			for (const c of cols.keys()) if (c > maxCol) maxCol = c
 		}
 		this._maxRow = maxRow
 		this._maxCol = maxCol
@@ -140,13 +149,13 @@ export class Sheet {
 
 	/** Valor de una celda por coordenadas (null si está vacía). */
 	cellAt(row: number, col: number): CellValue {
-		return this._cells.get(`${row},${col}`)?.value ?? null
+		return this._rows.get(row)?.get(col)?.value ?? null
 	}
 
 	/** Fórmula de una celda, si tiene. */
 	formula(ref: string): string | null {
 		const { row, col } = parseRef(ref)
-		return this._cells.get(`${row},${col}`)?.formula ?? null
+		return this._rows.get(row)?.get(col)?.formula ?? null
 	}
 
 	get rowCount(): number {
@@ -178,9 +187,9 @@ export class Sheet {
 		const out: CellValue[][] = []
 		for (let r = 0; r < this._maxRow; r++) out.push(new Array<CellValue>(this._maxCol).fill(null))
 		// Recorre solo las celdas pobladas en lugar de consultar el Map por cada posición del rectángulo.
-		for (const [key, cell] of this._cells) {
-			const sep = key.indexOf(',')
-			out[+key.slice(0, sep) - 1][+key.slice(sep + 1) - 1] = cell.value
+		for (const [r, cols] of this._rows) {
+			const line = out[r - 1]
+			for (const [c, cell] of cols) line[c - 1] = cell.value
 		}
 		return out
 	}
@@ -198,8 +207,9 @@ export class Sheet {
 		this._checkDense(maxCells)
 		const headers: string[] = []
 		const used = new Set<string>()
+		const headerCells = this._rows.get(headerRow)
 		for (let c = 1; c <= this._maxCol; c++) {
-			const v = this.cellAt(headerRow, c)
+			const v = headerCells?.get(c)?.value ?? null
 			const base = v == null ? colToName(c) : String(v)
 			let header = base
 			for (let n = 2; used.has(header); n++) header = `${base}_${n}`
@@ -207,10 +217,12 @@ export class Sheet {
 			headers.push(header)
 		}
 		const out: Record<string, CellValue>[] = []
-		for (let r = headerRow + 1; r <= this._maxRow; r++) {
+		// Solo las filas con celdas pueden producir un objeto: las vacías se omiten sin recorrerlas.
+		const dataRows = [...this._rows].filter(([r]) => r > headerRow).sort((a, b) => a[0] - b[0])
+		for (const [, cols] of dataRows) {
 			let hasData = false
 			const entries = headers.map((h, i): [string, CellValue] => {
-				const v = this.cellAt(r, i + 1)
+				const v = cols.get(i + 1)?.value ?? null
 				if (v != null) hasData = true
 				return [h, v]
 			})

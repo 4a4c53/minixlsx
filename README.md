@@ -66,6 +66,9 @@ wb.writeFile('sales.xlsx')
 
 // Or keep everything in memory
 const buffer = wb.toBuffer()
+
+// Trade a slightly larger file for a faster write (0 = no compression, 9 = smallest, default 6)
+wb.writeFile('sales.xlsx', { compressionLevel: 1 })
 ```
 
 ### Read an existing workbook
@@ -128,8 +131,12 @@ class Workbook {
 	addSheet(name?: string): Sheet
 	sheet(nameOrIndex: string | number): Sheet | null
 	get sheetNames(): string[]
-	toBuffer(): Buffer
-	writeFile(path: string): this
+	toBuffer(opts?: WriteOptions): Buffer
+	writeFile(path: string, opts?: WriteOptions): this
+}
+
+interface WriteOptions {
+	compressionLevel?: number // 0–9, default: 6
 }
 
 class Sheet {
