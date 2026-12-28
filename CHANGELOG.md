@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+This release makes large sheets faster to write and read, adds a `compressionLevel`
+option, and fixes the published types for TypeScript projects that use
+`"moduleResolution": "node"`. The compiled files moved from `dist/src/` to `dist/`:
+imports of `minixlsx` are unaffected, but code that reached into
+`minixlsx/dist/src/…` directly needs the new path.
+
 ### Added
 
 - `toBuffer()` and `writeFile()` take a `compressionLevel` option, from 0 (no
   compression) to 9. The default stays at 6. Level 1 writes a million-row sheet about
-  25% faster for a file about 11% larger.
+  25% faster for a file about 11% larger. Any other value throws a `RangeError`.
+- The `WriteOptions` type for that option is exported from the package.
 
 ### Changed
 
@@ -134,7 +143,8 @@ your application reads files that come from users or other third parties.
 Versions 0.2.0 and earlier were published before this changelog existed. See the
 `v0.2.0` and `v0.1.1` tags for their contents.
 
-[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/4a4c53/minixlsx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/4a4c53/minixlsx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/4a4c53/minixlsx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/4a4c53/minixlsx/compare/v0.1.1...v0.2.0
