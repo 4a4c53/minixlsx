@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 
 import { read, Workbook } from '../src/index.ts'
 import { colToName, MAX_COLS, MAX_ROWS, nameToCol, parseRef } from '../src/utils.ts'
-import { unzipSync } from '../src/zip.ts'
+import { unzipSync, zipSync } from '../src/zip.ts'
 import { buildXlsx, buildXlsxWithSheetNames, NS, NSR, XML_DECL } from './helpers/xlsx.ts'
 
 describe('escritura robusta', () => {
@@ -168,6 +168,72 @@ describe('contenido corrupto al leer', () => {
 		const stylesXml = `${XML_DECL}<styleSheet xmlns="${NS}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>`
 		const sheetXml = `${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1"><c r="A1" s="1"><v>no-es-un-numero</v></c></row></sheetData></worksheet>`
 
-		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml, stylesXml })), /Fecha inválida/)
+		assert.throws(
+			() => read(buildXlsx({ workbookXml, sheetXml, stylesXml })),
+			/Valor numérico inválido en A1 \(hoja "S"\)/,
+		)
+	})
+
+	const workbookS =
+		`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}">` +
+		'<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'
+	const withCell = (cell: string): string =>
+		`${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1">${cell}</row></sheetData></worksheet>`
+	const dateStyles = `${XML_DECL}<styleSheet xmlns="${NS}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>`
+
+	test('lectura: un número no finito se rechaza indicando la celda', () => {
+		const sheetXml = withCell('<c r="B1"><v>1e999</v></c>')
+		assert.throws(
+			() => read(buildXlsx({ sheetXml, workbookXml: workbookS })),
+			/Valor numérico inválido en B1 \(hoja "S"\): "1e999"/,
+		)
+	})
+
+	test('lectura: una fecha ilegible o fuera de rango se rechaza indicando la celda', () => {
+		const iso = withCell('<c r="A1" t="d"><v>no-es-una-fecha</v></c>')
+		assert.throws(
+			() => read(buildXlsx({ sheetXml: iso, workbookXml: workbookS })),
+			/Fecha inválida en A1 \(hoja "S"\)/,
+		)
+		const serial = withCell('<c r="C1" s="1"><v>1e300</v></c>')
+		assert.throws(
+			() => read(buildXlsx({ sheetXml: serial, stylesXml: dateStyles, workbookXml: workbookS })),
+			/Fecha inválida en C1 \(hoja "S"\): "1e300"/,
+		)
+	})
+
+	test('lectura: una columna más allá de XFD se rechaza indicando la hoja', () => {
+		for (const ref of ['XFE1', 'ABCD1']) {
+			const sheetXml = withCell(`<c r="${ref}"><v>1</v></c>`)
+			assert.throws(
+				() => read(buildXlsx({ sheetXml, workbookXml: workbookS })),
+				new RegExp(`Referencia de celda inválida en la hoja "S": "${ref}"`),
+			)
+		}
+	})
+})
+
+describe('partes que faltan al leer', () => {
+	// Antes, una hoja sin su parte se leía vacía y sin estilos las fechas se leían como números,
+	// sin ningún error: datos a medias que el llamador no podía detectar.
+	const without = (buf: Buffer, name: string): Buffer =>
+		zipSync([...unzipSync(buf)].filter(([n]) => n !== name).map(([n, data]) => ({ data, name: n })))
+	const libro = (): Buffer => {
+		const wb = new Workbook()
+		wb.addSheet('S').addRow(['texto', new Date(2026, 0, 2)])
+		return wb.toBuffer()
+	}
+
+	test('una hoja cuya parte falta rompe la lectura', () => {
+		assert.throws(
+			() => read(without(libro(), 'xl/worksheets/sheet1.xml')),
+			/Falta la parte "xl\/worksheets\/sheet1.xml" de la hoja "S"/,
+		)
+	})
+
+	test('una parte de estilos o de cadenas declarada que falta rompe la lectura', () => {
+		for (const part of ['xl/styles.xml', 'xl/sharedStrings.xml']) {
+			assert.throws(() => read(without(libro(), part)), new RegExp(`Falta la parte "${part}" que declara el libro`))
+		}
 	})
 })

@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   analysed, and their cells read as plain numbers. A long malformed code such as
   `[[[[…` made reading take time quadratic in its length: 1.5 s for 40,000 characters.
 
+### Changed
+
+- `read()` throws when a sheet's part is missing from the file, or when the workbook
+  declares a styles or shared-strings part that is not there. A missing sheet used to
+  read as an empty sheet, and missing styles turned dates into plain numbers, with no
+  error.
+
+### Fixed
+
+- A cell whose number is not finite (`<v>abc</v>`, `<v>1e999</v>`), whose date cannot
+  be read, or whose column is past `XFD` throws an `Error` that names the cell and the
+  sheet. It used to throw a `TypeError` or `RangeError` meant for writing, with no cell.
+
 ## [0.5.0] - 2026-12-29
 
 This release makes large sheets faster to write and read, adds a `compressionLevel`

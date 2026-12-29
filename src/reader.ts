@@ -151,6 +151,15 @@ function parseDateStyles(xml: string | null): Set<number> {
 	return dateStyles
 }
 
+/** Número de columna de `name`, o 0 si no es una columna válida (por ejemplo, más allá de XFD). */
+function columnOrZero(name: string): number {
+	try {
+		return nameToCol(name)
+	} catch {
+		return 0
+	}
+}
+
 function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set<number>, epoch1904: boolean): void {
 	const sheetData = firstElement(xml, 'sheetData')?.inner ?? ''
 	let lastRow = 0
@@ -176,9 +185,10 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 			const rawRef = attr(attrs, 'r') || null
 			let col: number
 			if (rawRef != null) {
-				const m = /^([A-Za-z]+)(\d*)$/.exec(rawRef)
-				if (!m) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
-				col = nameToCol(m[1])
+				const m = /^([A-Za-z]{1,3})(\d*)$/.exec(rawRef)
+				// Una columna más allá de XFD hacía que nameToCol lanzara un RangeError sin la hoja ni la celda.
+				col = m ? columnOrZero(m[1]) : 0
+				if (col === 0) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
 				if (m[2]) {
 					const cellRow = +m[2]
 					if (!rowFixed && lastCol === 0) {
@@ -225,7 +235,15 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				value = vText != null ? new Date(vText) : null
 			} else if (vText != null) {
 				const n = Number(vText)
+				if (!Number.isFinite(n)) {
+					throw new Error(`Valor numérico inválido en ${ref} (hoja "${sheet.name}"): "${vText}"`)
+				}
 				value = dateStyles.has(style) ? serialToDate(n, epoch1904) : n
+			}
+			// Una fecha ISO ilegible (t="d") o un serial fuera del rango de Date: antes llegaba a
+			// setCellAt y fallaba con un TypeError de escritura que no decía qué celda era.
+			if (value instanceof Date && Number.isNaN(value.getTime())) {
+				throw new Error(`Fecha inválida en ${ref} (hoja "${sheet.name}"): "${vText}"`)
 			}
 
 			let formula = f?.inner.length ? unesc(f.inner) : null
@@ -294,9 +312,18 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 			else if (type.endsWith('/styles')) stylesPath = rels.get(attr(attrs, 'Id') ?? '') ?? null
 		}
 	}
+	// Una parte que el libro declara pero que no está en el contenedor indica un archivo
+	// corrupto. Sin esta comprobación, perder los estilos convertía las fechas en números sin
+	// avisar. Si no se declara, se prueba la ruta habitual y su ausencia es válida.
+	const declaredXml = (path: string | null, fallback: string): string | null => {
+		if (path == null) return getXml(resolvePath(wbDir, fallback))
+		const xml = getXml(path)
+		if (xml == null) throw new Error(`Falta la parte "${path}" que declara el libro`)
+		return xml
+	}
 
-	const sst = parseSharedStrings(getXml(sstPath ?? resolvePath(wbDir, 'sharedStrings.xml')))
-	const dateStyles = parseDateStyles(getXml(stylesPath ?? resolvePath(wbDir, 'styles.xml')))
+	const sst = parseSharedStrings(declaredXml(sstPath, 'sharedStrings.xml'))
+	const dateStyles = parseDateStyles(declaredXml(stylesPath, 'styles.xml'))
 	const epoch1904 = isDate1904(wbXml)
 
 	const wb = new Workbook()
@@ -314,9 +341,17 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 			const reason = err instanceof Error ? err.message : String(err)
 			throw new Error(`Hoja inválida en el índice ${index} ("${decodedName}")${rule}: ${reason}`)
 		}
+		// Una hoja sin su parte se leía como vacía y sin error: el llamador recibía datos a medias.
 		const sheetPath = rId ? (rels.get(rId) ?? null) : null
 		const sheetXml = getXml(sheetPath)
-		if (sheetXml) parseSheetXml(sheetXml, sheet, sst, dateStyles, epoch1904)
+		if (sheetXml == null) {
+			throw new Error(
+				sheetPath == null
+					? `La hoja "${decodedName}" no tiene una relación válida con su contenido`
+					: `Falta la parte "${sheetPath}" de la hoja "${decodedName}"`,
+			)
+		}
+		parseSheetXml(sheetXml, sheet, sst, dateStyles, epoch1904)
 	}
 	if (!wb.sheets.length) throw new Error('El libro no contiene hojas')
 	return wb
