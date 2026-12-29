@@ -72,3 +72,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm test
+
+  libreoffice:
+    # Abre con LibreOffice sin interfaz los libros que escribe minixlsx y compara los valores
+    # que muestra (test/interop/libreoffice.ts). Detecta archivos que otra aplicación no puede
+    # abrir o interpreta de otra forma, algo que los tests de ida y vuelta con nuestro propio
+    # lector no ven. No necesita las dependencias de desarrollo.
+    name: LibreOffice
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libreoffice-calc-nogui
+
+      - run: node test/interop/libreoffice.ts

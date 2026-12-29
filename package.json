@@ -39,6 +39,7 @@
 		"prepack": "pnpm build",
 		"test": "node --test 'test/**/*.test.ts'",
 		"test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-lines=99 --test-coverage-branches=93 --test-coverage-functions=100 'test/**/*.test.ts'",
+		"test:libreoffice": "node test/interop/libreoffice.ts",
 		"typecheck": "tsc"
 	},
 	"devDependencies": {
