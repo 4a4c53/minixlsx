@@ -210,6 +210,19 @@ describe('contenido corrupto al leer', () => {
 	})
 })
 
+describe('columnas implícitas al leer', () => {
+	test('lectura: celdas sin `r` más allá de XFD se rechazan indicando la fila y la hoja', () => {
+		const workbookXml =
+			`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}">` +
+			'<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'
+		const sheetXml = `${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1">${'<c><v>1</v></c>'.repeat(MAX_COLS + 1)}</row></sheetData></worksheet>`
+		assert.throws(
+			() => read(buildXlsx({ sheetXml, workbookXml })),
+			new RegExp(`La fila 1 de la hoja "S" tiene más de ${MAX_COLS} columnas`),
+		)
+	})
+})
+
 describe('partes que faltan al leer', () => {
 	// Antes, una hoja sin su parte se leía vacía y sin estilos las fechas se leían como números,
 	// sin ningún error: datos a medias que el llamador no podía detectar.

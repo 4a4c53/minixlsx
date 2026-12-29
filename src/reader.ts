@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { shiftFormula } from './formula.ts'
 import { isSheetNameError } from './sheet-name.ts'
-import { colToName, MAX_ROWS, nameToCol, serialToDate } from './utils.ts'
+import { colToName, MAX_COLS, MAX_ROWS, nameToCol, serialToDate } from './utils.ts'
 import { Workbook } from './workbook.ts'
 import { attr, decodeText, elements, firstElement, stripElements, unesc } from './xml.ts'
 import { MAX_TOTAL_SIZE, unzipSync } from './zip.ts'
@@ -204,6 +204,10 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				}
 			} else {
 				col = lastCol + 1
+				// Sin `r`, cada <c> ocupa la columna siguiente; pasada XFD, colToName lanzaba un RangeError sin contexto.
+				if (col > MAX_COLS) {
+					throw new Error(`La fila ${rowNum} de la hoja "${sheet.name}" tiene más de ${MAX_COLS} columnas`)
+				}
 			}
 			lastCol = col
 			rowFixed = true
