@@ -188,7 +188,7 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				const m = /^([A-Za-z]{1,3})(\d*)$/.exec(rawRef)
 				// Una columna más allá de XFD hacía que nameToCol lanzara un RangeError sin la hoja ni la celda.
 				col = m ? columnOrZero(m[1]) : 0
-				if (col === 0) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+				if (!m || col === 0) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
 				if (m[2]) {
 					const cellRow = +m[2]
 					if (!rowFixed && lastCol === 0) {
