@@ -11,10 +11,12 @@ experiencia de desarrollo o la calidad del paquete publicado.
 - [x] **Cobertura de tests.** Resuelto en PR #2 con `pnpm test:coverage` y umbrales fijados a la cobertura alcanzada.
 - [x] **`CHANGELOG.md`** Resuelto con la versión 0.3.0. Nota original: siguiendo Keep a Changelog, alimentado por los commits
   convencionales que ya exige `.agents/skills/semantic-commits`.
-- [ ] **Prueba de compatibilidad con Excel/LibreOffice.** Un test que abra el archivo con
+- [x] **Prueba de compatibilidad con Excel/LibreOffice.** Resuelto con el job `LibreOffice` de la CI
+  (`test/interop/libreoffice.ts`). Nota original: un test que abra el archivo con
   LibreOffice headless (`soffice --convert-to csv`) en CI detectaría archivos que Excel
   "repara", como el caso de la fórmula con `=`.
-- [ ] **Fuzzing ligero** de `read()` (ver [seguridad.md](seguridad.md#abierto)).
+- [x] **Fuzzing ligero** de `read()`. Resuelto con `test/fuzz.test.ts` (ver
+  [seguridad.md](seguridad.md#8-fuzzing-de-read)).
 
 ## Errores y mensajes
 
