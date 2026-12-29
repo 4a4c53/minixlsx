@@ -164,7 +164,9 @@ describe('códigos de formato', () => {
 		// Un literal entrecomillado relleno hasta el límite exacto de Excel; uno más ya no se analiza.
 		const code = (len: number): string => `yyyy-mm-dd&quot;${'x'.repeat(len - 12)}&quot;`
 		const cellA1 = (formatCode: string) =>
-			read(buildXlsx(sheet, { stylesXml: styles(formatCode) })).sheet('S')?.cell('A1')
+			read(buildXlsx(sheet, { stylesXml: styles(formatCode) }))
+				.sheet('S')
+				?.cell('A1')
 		assert.ok(cellA1(code(255)) instanceof Date)
 		assert.equal(cellA1(code(256)), 45_000)
 	})
