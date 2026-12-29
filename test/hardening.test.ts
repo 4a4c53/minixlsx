@@ -191,10 +191,7 @@ describe('contenido corrupto al leer', () => {
 
 	test('lectura: una fecha ilegible o fuera de rango se rechaza indicando la celda', () => {
 		const iso = withCell('<c r="A1" t="d"><v>no-es-una-fecha</v></c>')
-		assert.throws(
-			() => read(buildXlsx({ sheetXml: iso, workbookXml: workbookS })),
-			/Fecha inválida en A1 \(hoja "S"\)/,
-		)
+		assert.throws(() => read(buildXlsx({ sheetXml: iso, workbookXml: workbookS })), /Fecha inválida en A1 \(hoja "S"\)/)
 		const serial = withCell('<c r="C1" s="1"><v>1e300</v></c>')
 		assert.throws(
 			() => read(buildXlsx({ sheetXml: serial, stylesXml: dateStyles, workbookXml: workbookS })),

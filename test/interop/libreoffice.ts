@@ -40,7 +40,7 @@ function tipos(): Case {
 			'con "comillas" & <tags>',
 		],
 		['áéíóú 漢字', 'línea1\nlínea2', '_x0041_', '\u0001control', 1e-9],
-		[new Date(1900, 2, 1), 123456789.125, -0, '', 'fin'],
+		[new Date(1900, 2, 1), 123_456_789.125, -0, '', 'fin'],
 	])
 	wb.addSheet('Año & más').addRow(['otra hoja'])
 	return {

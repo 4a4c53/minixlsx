@@ -22,7 +22,7 @@ export function mulberry32(seed: number): () => number {
 		let t = s
 		t = Math.imul(t ^ (t >>> 15), t | 1)
 		t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+		return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296
 	}
 }
 
@@ -67,7 +67,7 @@ export function corpus(): Buffer[] {
 	const datos = wb.addSheet('Datos')
 	datos.addRow(['texto', 42, -3.5, true, new Date(2026, 6, 2, 14, 35, 20)])
 	datos.addRow(['con "comillas" & <tags>', { formula: 'B1*2', value: 84 }, null, false, 'áéíóú 漢字'])
-	datos.addRow([1e-9, 123456789.125, '_x0041_', '  espacios  ', new Date(1900, 0, 1)])
+	datos.addRow([1e-9, 123_456_789.125, '_x0041_', '  espacios  ', new Date(1900, 0, 1)])
 	wb.addSheet('Segunda').addRow(['otra hoja'])
 	const fixture = (name: string): Buffer => readFileSync(new URL(`../fixtures/${name}`, import.meta.url))
 	return [wb.toBuffer(), fixture('openpyxl.xlsx'), fixture('libreoffice.xlsx')]
