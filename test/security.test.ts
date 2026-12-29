@@ -10,8 +10,11 @@ const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 const NSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 const NSP = 'http://schemas.openxmlformats.org/package/2006/relationships'
 
-/** Construye un .xlsx sintético mínimo con una hoja "S" y, opcionalmente, shared strings. */
-function buildXlsx(sheetXml: string, opts: { workbookXml?: string; sharedStringsXml?: string } = {}): Buffer {
+/** Construye un .xlsx sintético mínimo con una hoja "S" y, opcionalmente, shared strings y estilos. */
+function buildXlsx(
+	sheetXml: string,
+	opts: { workbookXml?: string; sharedStringsXml?: string; stylesXml?: string } = {},
+): Buffer {
 	const workbookXml =
 		opts.workbookXml ??
 		`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`
@@ -35,12 +38,14 @@ function buildXlsx(sheetXml: string, opts: { workbookXml?: string; sharedStrings
 			data: Buffer.from(
 				`${XML_DECL}<Relationships xmlns="${NSP}">` +
 					`<Relationship Id="rId1" Type="${NSR}/worksheet" Target="worksheets/sheet1.xml"/>` +
-					`<Relationship Id="rId2" Type="${NSR}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
+					`<Relationship Id="rId2" Type="${NSR}/sharedStrings" Target="sharedStrings.xml"/>` +
+					`<Relationship Id="rId3" Type="${NSR}/styles" Target="styles.xml"/></Relationships>`,
 			),
 			name: 'xl/_rels/workbook.xml.rels',
 		},
 		{ data: Buffer.from(sheetXml), name: 'xl/worksheets/sheet1.xml' },
 		{ data: Buffer.from(opts.sharedStringsXml ?? `${XML_DECL}<sst xmlns="${NS}"/>`), name: 'xl/sharedStrings.xml' },
+		{ data: Buffer.from(opts.stylesXml ?? `${XML_DECL}<styleSheet xmlns="${NS}"/>`), name: 'xl/styles.xml' },
 	])
 }
 
@@ -98,6 +103,69 @@ describe('parser XML lineal (anti-ReDoS)', () => {
 
 	test('stripElements() elimina los <rPh> conservando el resto', () => {
 		assert.equal(stripElements('<t>漢字</t><rPh sb="0"><t>かんじ</t></rPh><t>!</t>', 'rPh'), '<t>漢字</t><t>!</t>')
+	})
+
+	test('un `>` o `/>` dentro de un valor de atributo no cierra la etiqueta', () => {
+		const xml = '<row r="1" x="a>b"><c r="A1" y="/>"><v>1</v></c><c r=\'B1\' z=\'"/>\'><v>2</v></c></row>'
+		const rows = [...elements(xml, 'row')]
+		assert.equal(rows.length, 1)
+		assert.equal(attr(rows[0].attrs, 'x'), 'a>b')
+		const cells = [...elements(rows[0].inner, 'c')].map((c) => [attr(c.attrs, 'r'), c.inner])
+		assert.deepEqual(cells, [
+			['A1', '<v>1</v>'],
+			['B1', '<v>2</v>'],
+		])
+	})
+
+	test('read() no pierde celdas con `/>` en un valor de atributo', () => {
+		// Antes, el `/>` del valor se tomaba como auto-cierre de <c> y A1 se leía vacía sin error.
+		const buf = buildXlsx(sheetWith('<row r="1" x="/>"><c r="A1" foo="/>"><v>1</v></c><c r="B1"><v>2</v></c></row>'))
+		assert.deepEqual(read(buf).sheet('S')?.toRows(), [[1, 2]])
+	})
+
+	test('una comilla sin cerrar en una etiqueta falla con un error descriptivo', () => {
+		assert.throws(() => [...elements('<row r="1><c/></row>', 'row')], /XML malformado: etiqueta <row> sin cerrar/)
+	})
+
+	test('attr() no confunde el contenido de un valor con otro atributo', () => {
+		const attrs = ' x=\' r="C1"\' r="A1"'
+		assert.equal(attr(attrs, 'r'), 'A1')
+		assert.equal(attr(attrs, 'x'), ' r="C1"')
+		const buf = buildXlsx(sheetWith(`<row r="1"><c${attrs}><v>1</v></c></row>`))
+		assert.equal(read(buf).sheet('S')?.cell('A1'), 1)
+	})
+
+	test('attr() deja de buscar ante una sintaxis de atributos inválida', () => {
+		assert.equal(attr(' r', 'r'), null)
+		assert.equal(attr(' x r="A1"', 'r'), null)
+		assert.equal(attr(' x=1 r="A1"', 'r'), null)
+		assert.equal(attr(' ="v" r="A1"', 'r'), null)
+	})
+})
+
+describe('códigos de formato', () => {
+	const sheet = sheetWith('<row r="1"><c r="A1" s="0"><v>45000</v></c></row>')
+	const styles = (formatCode: string): string =>
+		`${XML_DECL}<styleSheet xmlns="${NS}"><numFmts count="1">` +
+		`<numFmt numFmtId="164" formatCode="${formatCode}"/></numFmts>` +
+		'<cellXfs count="1"><xf numFmtId="164"/></cellXfs></styleSheet>'
+
+	test('un formatCode enorme no bloquea la lectura y la celda queda como número', () => {
+		// Con `[` sin cerrar, las regex de isDateFormatCode eran cuadráticas: 40 000 caracteres tardaban 1,5 s.
+		const buf = buildXlsx(sheet, { stylesXml: styles('['.repeat(200_000)) })
+		const start = performance.now()
+		const value = read(buf).sheet('S')?.cell('A1')
+		const elapsed = performance.now() - start
+		assert.equal(value, 45000)
+		assert.ok(elapsed < 500, `un formatCode de 200 000 caracteres tardó ${elapsed}ms`)
+	})
+
+	test('un formatCode de fecha de hasta 255 caracteres se sigue reconociendo', () => {
+		// Un literal entrecomillado relleno hasta el límite exacto de Excel; uno más ya no se analiza.
+		const code = (len: number): string => `yyyy-mm-dd&quot;${'x'.repeat(len - 12)}&quot;`
+		const at255 = read(buildXlsx(sheet, { stylesXml: styles(code(255)) })).sheet('S')?.cell('A1')
+		assert.ok(at255 instanceof Date)
+		assert.equal(read(buildXlsx(sheet, { stylesXml: styles(code(256)) })).sheet('S')?.cell('A1'), 45000)
 	})
 })
 

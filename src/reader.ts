@@ -48,7 +48,16 @@ const BUILTIN_DATE_FMTS = new Set([
 	57, 58,
 ])
 
+/**
+ * Longitud máxima de un `formatCode` que se analiza: la misma que admite Excel. Las regex de
+ * `isDateFormatCode` son cuadráticas con entradas como `[[[[…` sin cerrar (40 000 caracteres
+ * tardaban 1,5 s), así que un código más largo, que Excel no produce, no se analiza y sus
+ * celdas se leen como números.
+ */
+const MAX_FORMAT_CODE_LENGTH = 255
+
 function isDateFormatCode(code: string): boolean {
+	if (code.length > MAX_FORMAT_CODE_LENGTH) return false
 	// Ignora literales entre comillas, secciones [así] y caracteres escapados.
 	const stripped = code
 		.replace(/"[^"]*"/g, '')

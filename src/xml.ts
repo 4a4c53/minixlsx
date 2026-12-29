@@ -59,27 +59,55 @@ function isSpace(code: number): boolean {
 	return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d
 }
 
-/** Extrae el valor de un atributo de una cadena de atributos de etiqueta (búsqueda lineal). */
+/**
+ * Extrae el valor de un atributo de una cadena de atributos de etiqueta.
+ *
+ * Recorre los pares `nombre="valor"` en orden, en una sola pasada, y salta cada valor
+ * entrecomillado entero: así un valor como `x=' r="C1"'` no puede hacerse pasar por el
+ * atributo `r`. Ante una sintaxis inválida (sin `=`, sin comillas o con una comilla sin
+ * cerrar) deja de buscar y devuelve null.
+ */
 export function attr(attrs: string, name: string): string | null {
-	let pos = 0
-	while (true) {
-		const i = attrs.indexOf(name, pos)
-		if (i < 0) return null
-		pos = i + name.length
-		// El nombre debe empezar en un límite: inicio de cadena o tras un espacio
-		// (así `id` no coincide dentro de `r:id`).
-		if (i > 0 && !isSpace(attrs.charCodeAt(i - 1))) continue
-		let j = pos
-		while (j < attrs.length && isSpace(attrs.charCodeAt(j))) j++
-		if (attrs.charCodeAt(j) !== 0x3d /* = */) continue
-		j++
-		while (j < attrs.length && isSpace(attrs.charCodeAt(j))) j++
-		const quote = attrs.charCodeAt(j)
-		if (quote !== 0x22 && quote !== 0x27) continue
-		const end = attrs.indexOf(String.fromCharCode(quote), j + 1)
+	const n = attrs.length
+	let i = 0
+	while (i < n) {
+		while (i < n && isSpace(attrs.charCodeAt(i))) i++
+		if (i >= n) return null
+		const nameStart = i
+		while (i < n && attrs.charCodeAt(i) !== 0x3d /* = */ && !isSpace(attrs.charCodeAt(i))) i++
+		const nameEnd = i
+		while (i < n && isSpace(attrs.charCodeAt(i))) i++
+		if (nameEnd === nameStart || attrs.charCodeAt(i) !== 0x3d) return null
+		i++
+		while (i < n && isSpace(attrs.charCodeAt(i))) i++
+		const quote = attrs.charCodeAt(i)
+		if (quote !== 0x22 && quote !== 0x27) return null
+		const end = attrs.indexOf(attrs[i], i + 1)
 		if (end < 0) return null
-		return attrs.slice(j + 1, end)
+		if (nameEnd - nameStart === name.length && attrs.startsWith(name, nameStart)) return attrs.slice(i + 1, end)
+		i = end + 1
 	}
+	return null
+}
+
+/**
+ * Índice del `>` que cierra la etiqueta que empieza antes de `from`, o -1 si no lo hay.
+ * Salta los valores entrecomillados: XML permite `>` (y `/>`) dentro de un valor de
+ * atributo, y tomar ese `>` como cierre partía la etiqueta y podía perder celdas sin error.
+ */
+function tagEnd(xml: string, from: number): number {
+	let quote = 0
+	for (let i = from; i < xml.length; i++) {
+		const code = xml.charCodeAt(i)
+		if (quote !== 0) {
+			if (code === quote) quote = 0
+		} else if (code === 0x3e /* > */) {
+			return i
+		} else if (code === 0x22 || code === 0x27) {
+			quote = code
+		}
+	}
+	return -1
 }
 
 export interface XmlElement {
@@ -112,7 +140,7 @@ export function* elements(xml: string, tag: string): Generator<XmlElement> {
 			pos = afterName
 			continue
 		}
-		const gt = xml.indexOf('>', afterName)
+		const gt = tagEnd(xml, afterName)
 		if (gt < 0) throw new Error(`XML malformado: etiqueta <${tag}> sin cerrar`)
 		if (xml.charCodeAt(gt - 1) === 0x2f) {
 			yield { attrs: xml.slice(afterName, gt - 1), end: gt + 1, inner: '', start }

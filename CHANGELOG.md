@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- A `>` or `/>` inside an attribute value no longer ends the tag when reading. A
+  hand-crafted file could use it to make `read()` drop a cell's value without an error.
+- An attribute value can no longer pose as another attribute: in
+  `<c x=' r="C1"' r="A1">` the cell is read at `A1`, not `C1`.
+- Number format codes longer than 255 characters, the most Excel allows, are not
+  analysed, and their cells read as plain numbers. A long malformed code such as
+  `[[[[…` made reading take time quadratic in its length: 1.5 s for 40,000 characters.
+
 ## [0.5.0] - 2026-12-29
 
 This release makes large sheets faster to write and read, adds a `compressionLevel`
