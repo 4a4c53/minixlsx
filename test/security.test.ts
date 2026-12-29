@@ -156,16 +156,17 @@ describe('códigos de formato', () => {
 		const start = performance.now()
 		const value = read(buf).sheet('S')?.cell('A1')
 		const elapsed = performance.now() - start
-		assert.equal(value, 45000)
+		assert.equal(value, 45_000)
 		assert.ok(elapsed < 500, `un formatCode de 200 000 caracteres tardó ${elapsed}ms`)
 	})
 
 	test('un formatCode de fecha de hasta 255 caracteres se sigue reconociendo', () => {
 		// Un literal entrecomillado relleno hasta el límite exacto de Excel; uno más ya no se analiza.
 		const code = (len: number): string => `yyyy-mm-dd&quot;${'x'.repeat(len - 12)}&quot;`
-		const at255 = read(buildXlsx(sheet, { stylesXml: styles(code(255)) })).sheet('S')?.cell('A1')
-		assert.ok(at255 instanceof Date)
-		assert.equal(read(buildXlsx(sheet, { stylesXml: styles(code(256)) })).sheet('S')?.cell('A1'), 45000)
+		const cellA1 = (formatCode: string) =>
+			read(buildXlsx(sheet, { stylesXml: styles(formatCode) })).sheet('S')?.cell('A1')
+		assert.ok(cellA1(code(255)) instanceof Date)
+		assert.equal(cellA1(code(256)), 45_000)
 	})
 })
 
