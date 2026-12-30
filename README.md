@@ -130,6 +130,8 @@ type CellInput =
 class Workbook {
 	addSheet(name?: string): Sheet
 	sheet(nameOrIndex: string | number): Sheet | null
+	removeSheet(nameOrIndex: string | number): Sheet
+	renameSheet(nameOrIndex: string | number, newName: string): Sheet
 	get sheetNames(): string[]
 	toBuffer(opts?: WriteOptions): Buffer
 	writeFile(path: string, opts?: WriteOptions): this
@@ -252,7 +254,14 @@ minixlsx is designed to be safe to point at files uploaded by third parties:
 
 ### Sheet names
 
-Sheet name rules (empty name, >31 characters, invalid characters, case-insensitive duplicates) are centralized and shared by every code path that produces a `Sheet`: `Workbook.addSheet`, reading, and writing (writing re-checks defensively, since `Workbook.sheets` is a mutable array). `Workbook.sheet(name)` is case-insensitive too, matching Excel and the uniqueness rule. The errors thrown by these checks can be told apart from other errors with the exported `isSheetNameError(err)` guard, which also exposes the broken `rule`.
+Sheet name rules (empty name, >31 characters, invalid characters, case-insensitive duplicates) are centralized and shared by every code path that produces or names a `Sheet`: `Workbook.addSheet`, `Workbook.renameSheet`, reading, and writing (writing re-checks defensively, since `Workbook.sheets` is a mutable array). `Workbook.sheet(name)` is case-insensitive too, matching Excel and the uniqueness rule. The errors thrown by these checks can be told apart from other errors with the exported `isSheetNameError(err)` guard, which also exposes the broken `rule`.
+
+`removeSheet()` and `renameSheet()` take a name (case-insensitive) or a 0-based index, like `sheet()`, return the sheet, and throw a `RangeError` when no sheet matches. `renameSheet()` lets a sheet change only the case of its own name. Neither rewrites formulas: a formula such as `Old!A1` in another sheet keeps the old name, and Excel shows `#REF!` for it once the sheet is gone or renamed.
+
+```ts
+wb.renameSheet('Sheet1', 'Sales')
+wb.removeSheet(1) // the second sheet
+```
 
 By default, `read()`/`readFile()` abort with a descriptive error the moment they encounter an invalid sheet name in the file — the error names the sheet's index, its name, and which specific rule was broken (`empty`, `too-long`, `invalid-chars`, or `duplicate`). Names are never silently renamed or sanitized.
 
