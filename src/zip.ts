@@ -190,7 +190,9 @@ export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buf
 		const lNameLen = buf.readUInt16LE(localOff + 26)
 		const lExtraLen = buf.readUInt16LE(localOff + 28)
 		const start = localOff + 30 + lNameLen + lExtraLen
-		if (start < 0 || start + csize > buf.length) throw new MinixlsxError('ZIP_CORRUPT', `Datos truncados para "${name}"`)
+		if (start < 0 || start + csize > buf.length) {
+			throw new MinixlsxError('ZIP_CORRUPT', `Datos truncados para "${name}"`)
+		}
 		const raw = buf.subarray(start, start + csize)
 
 		let data: Buffer

@@ -50,16 +50,19 @@ export class MinixlsxError extends Error {
 		this.code = code
 		Object.defineProperty(this, BRAND, { value: true })
 	}
-
-	static [Symbol.hasInstance](value: unknown): boolean {
-		// Una subclase conserva el comportamiento normal de instanceof.
-		if (this !== MinixlsxError) return Function.prototype[Symbol.hasInstance].call(this, value)
-		return isMinixlsxError(value)
-	}
 }
 
 // En el prototipo y no en cada instancia, para que `name` no aparezca al serializar el error.
 Object.defineProperty(MinixlsxError.prototype, 'name', { configurable: true, value: 'MinixlsxError', writable: true })
+
+// `err instanceof MinixlsxError` reconoce también los TypeError y RangeError de minixlsx, que
+// no pueden heredar de esta clase. Una subclase conserva el comportamiento normal de instanceof.
+Object.defineProperty(MinixlsxError, Symbol.hasInstance, {
+	value: function (this: unknown, value: unknown): boolean {
+		if (this !== MinixlsxError) return Function.prototype[Symbol.hasInstance].call(this, value)
+		return isMinixlsxError(value)
+	},
+})
 
 /**
  * Indica si `err` es un error lanzado por minixlsx y, si se pasa `code`, si tiene ese código.

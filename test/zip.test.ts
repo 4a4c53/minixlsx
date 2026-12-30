@@ -62,7 +62,10 @@ describe('nivel de compresión de zipSync', () => {
 
 describe('unzipSync', () => {
 	test('unzip: rechaza datos que no son ZIP', () => {
-		assert.throws(() => unzipSync(Buffer.from('esto no es un zip, obviamente')), { code: 'ZIP_CORRUPT', message: /ZIP/ })
+		assert.throws(() => unzipSync(Buffer.from('esto no es un zip, obviamente')), {
+			code: 'ZIP_CORRUPT',
+			message: /ZIP/,
+		})
 	})
 
 	const CENTRAL_SIG = Buffer.from([0x50, 0x4b, 0x01, 0x02])
@@ -99,7 +102,10 @@ describe('unzipSync', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt16LE(99, p + 10) // 99 no es ni 0 (store) ni 8 (deflate)
-		assert.throws(() => unzipSync(zipped), { code: 'ZIP_UNSUPPORTED', message: /Método de compresión no soportado: 99/ })
+		assert.throws(() => unzipSync(zipped), {
+			code: 'ZIP_UNSUPPORTED',
+			message: /Método de compresión no soportado: 99/,
+		})
 	})
 
 	test('unzip: rechaza un desplazamiento de encabezado local que no apunta a uno', () => {

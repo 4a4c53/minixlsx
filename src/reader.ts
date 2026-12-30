@@ -190,13 +190,19 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				// Una columna más allá de XFD hacía que nameToCol lanzara un RangeError sin la hoja ni la celda.
 				col = m ? columnOrZero(m[1]) : 0
 				if (!m || col === 0) {
-					throw new MinixlsxError('CELL_INVALID', `Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+					throw new MinixlsxError(
+						'CELL_INVALID',
+						`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`,
+					)
 				}
 				if (m[2]) {
 					const cellRow = +m[2]
 					if (!rowFixed && lastCol === 0) {
 						if (!(cellRow >= 1 && cellRow <= MAX_ROWS)) {
-							throw new MinixlsxError('CELL_INVALID', `Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+							throw new MinixlsxError(
+								'CELL_INVALID',
+								`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`,
+							)
 						}
 						rowNum = cellRow
 					} else if (cellRow !== rowNum) {
@@ -252,7 +258,10 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 			} else if (vText != null) {
 				const n = Number(vText)
 				if (!Number.isFinite(n)) {
-					throw new MinixlsxError('CELL_INVALID', `Valor numérico inválido en ${ref} (hoja "${sheet.name}"): "${vText}"`)
+					throw new MinixlsxError(
+						'CELL_INVALID',
+						`Valor numérico inválido en ${ref} (hoja "${sheet.name}"): "${vText}"`,
+					)
 				}
 				value = dateStyles.has(style) ? serialToDate(n, epoch1904) : n
 			}

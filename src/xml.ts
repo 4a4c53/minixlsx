@@ -37,7 +37,9 @@ export function unesc(s: string): string {
 	return s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|quot|apos|amp);/g, (m, body: string) => {
 		if (body[0] !== '#') return NAMED[body]
 		const cp = body[1] === 'x' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10)
-		if (!Number.isSafeInteger(cp) || cp > 0x10ffff) throw new MinixlsxError('XML_MALFORMED', `Entidad XML inválida: ${m}`)
+		if (!Number.isSafeInteger(cp) || cp > 0x10ffff) {
+			throw new MinixlsxError('XML_MALFORMED', `Entidad XML inválida: ${m}`)
+		}
 		return String.fromCodePoint(cp)
 	})
 }
