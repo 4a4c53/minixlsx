@@ -20,7 +20,7 @@ experiencia de desarrollo o la calidad del paquete publicado.
 
 ## Errores y mensajes
 
-- [ ] **Errores tipados con código.** Los consumidores y los propios tests dependen de
+- [x] **Errores tipados con código.** Hecho en `claude/typed-errors` (ver README, "Error codes"). Los consumidores y los propios tests dependen de
   regex sobre el mensaje. Proponer `class MinixlsxError extends Error { code: 'ZIP_CORRUPT' | 'XML_MALFORMED' | 'SHEET_NAME' | 'LIMIT_EXCEEDED' | … }`
   y subclases donde aporte. Mantener los `TypeError`/`RangeError` actuales como base
   donde ya existan para no romper `instanceof`.

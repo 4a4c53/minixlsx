@@ -5,6 +5,8 @@
 // sin cerrar hacía que patrones como `<row ...>([\s\S]*?)</row>` reexploraran el
 // resto del documento por cada intento (coste cuadrático, ReDoS).
 
+import { MinixlsxError } from './errors.ts'
+
 const ESC: Record<string, string> = {
 	"'": '&apos;',
 	'"': '&quot;',
@@ -35,7 +37,9 @@ export function unesc(s: string): string {
 	return s.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|quot|apos|amp);/g, (m, body: string) => {
 		if (body[0] !== '#') return NAMED[body]
 		const cp = body[1] === 'x' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10)
-		if (!Number.isSafeInteger(cp) || cp > 0x10ffff) throw new Error(`Entidad XML inválida: ${m}`)
+		if (!Number.isSafeInteger(cp) || cp > 0x10ffff) {
+			throw new MinixlsxError('XML_MALFORMED', `Entidad XML inválida: ${m}`)
+		}
 		return String.fromCodePoint(cp)
 	})
 }
@@ -141,14 +145,14 @@ export function* elements(xml: string, tag: string): Generator<XmlElement> {
 			continue
 		}
 		const gt = tagEnd(xml, afterName)
-		if (gt < 0) throw new Error(`XML malformado: etiqueta <${tag}> sin cerrar`)
+		if (gt < 0) throw new MinixlsxError('XML_MALFORMED', `XML malformado: etiqueta <${tag}> sin cerrar`)
 		if (xml.charCodeAt(gt - 1) === 0x2f) {
 			yield { attrs: xml.slice(afterName, gt - 1), end: gt + 1, inner: '', start }
 			pos = gt + 1
 			continue
 		}
 		const end = xml.indexOf(close, gt + 1)
-		if (end < 0) throw new Error(`XML malformado: falta ${close}`)
+		if (end < 0) throw new MinixlsxError('XML_MALFORMED', `XML malformado: falta ${close}`)
 		yield { attrs: xml.slice(afterName, gt), end: end + close.length, inner: xml.slice(gt + 1, end), start }
 		pos = end + close.length
 	}

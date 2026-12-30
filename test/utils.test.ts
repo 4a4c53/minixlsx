@@ -23,8 +23,8 @@ describe('referencias de celdas', () => {
 	test('parseRef descompone referencias A1', () => {
 		assert.deepEqual(parseRef('B3'), { col: 2, row: 3 })
 		assert.deepEqual(parseRef('aa10'), { col: 27, row: 10 })
-		assert.throws(() => parseRef('3B'), RangeError)
-		assert.throws(() => parseRef(''), RangeError)
+		assert.throws(() => parseRef('3B'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => parseRef(''), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 	})
 })
 
@@ -88,20 +88,20 @@ describe('sistema de fechas 1904', () => {
 
 describe('validación de referencias', () => {
 	test('nameToCol rechaza nombres vacíos o con caracteres no alfabéticos', () => {
-		assert.throws(() => nameToCol(''), RangeError)
-		assert.throws(() => nameToCol('A1'), RangeError)
-		assert.throws(() => nameToCol('-'), RangeError)
+		assert.throws(() => nameToCol(''), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => nameToCol('A1'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => nameToCol('-'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 	})
 
 	test('colToName rechaza índices fuera del rango de Excel', () => {
-		assert.throws(() => colToName(0), RangeError)
-		assert.throws(() => colToName(-1), RangeError)
-		assert.throws(() => colToName(1.5), RangeError)
+		assert.throws(() => colToName(0), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => colToName(-1), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => colToName(1.5), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 	})
 
 	test('parseRef rechaza la fila 0 y las referencias con espacios internos', () => {
-		assert.throws(() => parseRef('A0'), RangeError)
-		assert.throws(() => parseRef('A 1'), RangeError)
+		assert.throws(() => parseRef('A0'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => parseRef('A 1'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 		assert.deepEqual(parseRef('  B3  '), { col: 2, row: 3 }) // los extremos sí se recortan
 	})
 })

@@ -125,25 +125,28 @@ describe('validaciones y edición', () => {
 	test('validación de nombres de hoja', () => {
 		const wb = new Workbook()
 		wb.addSheet('Válida')
-		assert.throws(() => wb.addSheet('válida'), /Ya existe/i) // sin distinguir mayúsculas
-		assert.throws(() => wb.addSheet('con/barra'), RangeError)
-		assert.throws(() => wb.addSheet('x'.repeat(32)), RangeError)
-		assert.throws(() => wb.addSheet(''), TypeError)
+		assert.throws(() => wb.addSheet('válida'), { code: 'SHEET_NAME', message: /Ya existe/i }) // sin distinguir mayúsculas
+		assert.throws(() => wb.addSheet('con/barra'), { code: 'SHEET_NAME', name: 'RangeError' })
+		assert.throws(() => wb.addSheet('x'.repeat(32)), { code: 'SHEET_NAME', name: 'RangeError' })
+		assert.throws(() => wb.addSheet(''), { code: 'SHEET_NAME', name: 'TypeError' })
 	})
 
 	test('valores no representables lanzan error', () => {
 		const s = new Workbook().addSheet('X')
-		assert.throws(() => s.setCell('A1', Number.NaN), TypeError)
-		assert.throws(() => s.setCell('A1', Number.POSITIVE_INFINITY), TypeError)
+		assert.throws(() => s.setCell('A1', Number.NaN), { code: 'CELL_INVALID', name: 'TypeError' })
+		assert.throws(() => s.setCell('A1', Number.POSITIVE_INFINITY), { code: 'CELL_INVALID', name: 'TypeError' })
 	})
 
 	test('una fecha anterior a 1899-12-30 se rechaza al escribir en vez de salir como #####', () => {
 		const wb = new Workbook()
 		const s = wb.addSheet('X')
 		s.setCell('B2', new Date(1899, 11, 29))
-		assert.throws(() => wb.toBuffer(), /La celda B2 contiene una fecha anterior a 1899-12-30/)
+		assert.throws(() => wb.toBuffer(), {
+			code: 'CELL_INVALID',
+			message: /La celda B2 contiene una fecha anterior a 1899-12-30/,
+		})
 		s.setCell('B2', { formula: 'DATE(1850,1,1)', value: new Date(1850, 0, 1) })
-		assert.throws(() => wb.toBuffer(), RangeError)
+		assert.throws(() => wb.toBuffer(), { code: 'CELL_INVALID', name: 'RangeError' })
 		// 1899-12-30 es el serial 0: el primer día que Excel puede mostrar.
 		s.setCell('B2', new Date(1899, 11, 30))
 		const back = read(wb.toBuffer()).sheet('X')?.cell('B2')
@@ -152,7 +155,7 @@ describe('validaciones y edición', () => {
 	})
 
 	test('libro sin hojas no se puede serializar', () => {
-		assert.throws(() => new Workbook().toBuffer(), /al menos una hoja/)
+		assert.throws(() => new Workbook().toBuffer(), { code: 'WORKBOOK_EMPTY', message: /al menos una hoja/ })
 	})
 
 	test('celda con null la borra', () => {
@@ -296,7 +299,10 @@ describe('nivel de compresión', () => {
 	test('un nivel fuera de 0 a 9 o no entero se rechaza', () => {
 		const wb = sample()
 		for (const level of [-1, 10, 1.5, Number.NaN]) {
-			assert.throws(() => wb.toBuffer({ compressionLevel: level }), /Nivel de compresión inválido/)
+			assert.throws(() => wb.toBuffer({ compressionLevel: level }), {
+				code: 'INVALID_ARGUMENT',
+				message: /Nivel de compresión inválido/,
+			})
 		}
 	})
 })

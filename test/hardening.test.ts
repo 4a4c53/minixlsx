@@ -8,21 +8,21 @@ import { buildXlsx, buildXlsxWithSheetNames, NS, NSR, XML_DECL } from './helpers
 
 describe('escritura robusta', () => {
 	test('límites de fila y columna de Excel se validan', () => {
-		assert.throws(() => colToName(MAX_COLS + 1), RangeError)
-		assert.throws(() => nameToCol('XFE'), RangeError)
-		assert.throws(() => parseRef(`A${MAX_ROWS + 1}`), RangeError)
+		assert.throws(() => colToName(MAX_COLS + 1), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => nameToCol('XFE'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => parseRef(`A${MAX_ROWS + 1}`), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 
 		const s = new Workbook().addSheet('X')
-		assert.throws(() => s.setCellAt(MAX_ROWS + 1, 1, 'x'), RangeError)
-		assert.throws(() => s.setCellAt(1, MAX_COLS + 1, 'x'), RangeError)
+		assert.throws(() => s.setCellAt(MAX_ROWS + 1, 1, 'x'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
+		assert.throws(() => s.setCellAt(1, MAX_COLS + 1, 'x'), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 		s.setCellAt(MAX_ROWS, MAX_COLS, 'esquina') // el límite exacto es válido
 		assert.equal(s.cellAt(MAX_ROWS, MAX_COLS), 'esquina')
 	})
 
 	test('una Date inválida (Invalid Date) se rechaza en vez de corromper el archivo', () => {
 		const s = new Workbook().addSheet('X')
-		assert.throws(() => s.setCell('A1', new Date(Number.NaN)), TypeError)
-		assert.throws(() => s.setCell('A1', { value: new Date(Number.NaN) }), TypeError)
+		assert.throws(() => s.setCell('A1', new Date(Number.NaN)), { code: 'CELL_INVALID', name: 'TypeError' })
+		assert.throws(() => s.setCell('A1', { value: new Date(Number.NaN) }), { code: 'CELL_INVALID', name: 'TypeError' })
 	})
 
 	test('una hoja dispersa con celdas en esquinas lejanas se serializa en tiempo razonable', () => {
@@ -119,35 +119,41 @@ describe('compatibilidad de lectura', () => {
 describe('validación de nombres al leer', () => {
 	test('lectura: nombre de hoja vacío se rechaza con índice y regla', () => {
 		const buf = buildXlsxWithSheetNames([''])
-		assert.throws(() => read(buf), /índice 0 \(""\) \[regla: empty\]/)
+		assert.throws(() => read(buf), { code: 'SHEET_NAME', message: /índice 0 \(""\) \[regla: empty\]/ })
 	})
 
 	test('lectura: nombre de hoja con caracteres inválidos se rechaza con índice y regla', () => {
 		const buf = buildXlsxWithSheetNames(['a/b'])
-		assert.throws(() => read(buf), /índice 0 \("a\/b"\) \[regla: invalid-chars\]/)
+		assert.throws(() => read(buf), { code: 'SHEET_NAME', message: /índice 0 \("a\/b"\) \[regla: invalid-chars\]/ })
 	})
 
 	test('lectura: nombre de hoja demasiado largo (>31 caracteres) se rechaza con índice y regla', () => {
 		const longName = 'x'.repeat(32)
 		const buf = buildXlsxWithSheetNames([longName])
-		assert.throws(() => read(buf), new RegExp(`índice 0 \\("${longName}"\\) \\[regla: too-long\\]`))
+		assert.throws(() => read(buf), {
+			code: 'SHEET_NAME',
+			message: new RegExp(`índice 0 \\("${longName}"\\) \\[regla: too-long\\]`),
+		})
 	})
 
 	test('lectura: nombres de hoja duplicados sin distinguir mayúsculas se rechazan con índice y regla', () => {
 		const buf = buildXlsxWithSheetNames(['Hoja', 'hoja'])
-		assert.throws(() => read(buf), /índice 1 \("hoja"\) \[regla: duplicate\]/)
+		assert.throws(() => read(buf), { code: 'SHEET_NAME', message: /índice 1 \("hoja"\) \[regla: duplicate\]/ })
 	})
 
 	test('lectura: la primera hoja inválida detiene la lectura sin sanear ni renombrar', () => {
 		const buf = buildXlsxWithSheetNames(['Buena', 'Buena']) // duplicado exacto en el índice 1
-		assert.throws(() => read(buf), /índice 1 \("Buena"\) \[regla: duplicate\]/)
+		assert.throws(() => read(buf), { code: 'SHEET_NAME', message: /índice 1 \("Buena"\) \[regla: duplicate\]/ })
 	})
 
 	test('invalidSheetNames: "preserve" está reservado para el futuro y aún no está implementado', () => {
 		const buf = buildXlsxWithSheetNames(['a/b'])
-		assert.throws(() => read(buf, { invalidSheetNames: 'preserve' }), /"preserve".*no está implementado/)
+		assert.throws(() => read(buf, { invalidSheetNames: 'preserve' }), {
+			code: 'NOT_IMPLEMENTED',
+			message: /"preserve".*no está implementado/,
+		})
 		// El valor por defecto sigue siendo "error" y no cambia con esta opción presente pero sin usar.
-		assert.throws(() => read(buf, {}), /\[regla: invalid-chars\]/)
+		assert.throws(() => read(buf, {}), { code: 'SHEET_NAME', message: /\[regla: invalid-chars\]/ })
 	})
 })
 
@@ -158,7 +164,10 @@ describe('contenido corrupto al leer', () => {
 			'<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'
 		const sheetXml = `${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1"><c r="1A"><v>1</v></c></row></sheetData></worksheet>`
 
-		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml })), /Referencia de celda inválida/)
+		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml })), {
+			code: 'CELL_INVALID',
+			message: /Referencia de celda inválida/,
+		})
 	})
 
 	test('lectura: contenido numérico corrupto en una celda con estilo de fecha se rechaza', () => {
@@ -168,10 +177,10 @@ describe('contenido corrupto al leer', () => {
 		const stylesXml = `${XML_DECL}<styleSheet xmlns="${NS}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>`
 		const sheetXml = `${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1"><c r="A1" s="1"><v>no-es-un-numero</v></c></row></sheetData></worksheet>`
 
-		assert.throws(
-			() => read(buildXlsx({ workbookXml, sheetXml, stylesXml })),
-			/Valor numérico inválido en A1 \(hoja "S"\)/,
-		)
+		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml, stylesXml })), {
+			code: 'CELL_INVALID',
+			message: /Valor numérico inválido en A1 \(hoja "S"\)/,
+		})
 	})
 
 	const workbookS =
@@ -183,29 +192,32 @@ describe('contenido corrupto al leer', () => {
 
 	test('lectura: un número no finito se rechaza indicando la celda', () => {
 		const sheetXml = withCell('<c r="B1"><v>1e999</v></c>')
-		assert.throws(
-			() => read(buildXlsx({ sheetXml, workbookXml: workbookS })),
-			/Valor numérico inválido en B1 \(hoja "S"\): "1e999"/,
-		)
+		assert.throws(() => read(buildXlsx({ sheetXml, workbookXml: workbookS })), {
+			code: 'CELL_INVALID',
+			message: /Valor numérico inválido en B1 \(hoja "S"\): "1e999"/,
+		})
 	})
 
 	test('lectura: una fecha ilegible o fuera de rango se rechaza indicando la celda', () => {
 		const iso = withCell('<c r="A1" t="d"><v>no-es-una-fecha</v></c>')
-		assert.throws(() => read(buildXlsx({ sheetXml: iso, workbookXml: workbookS })), /Fecha inválida en A1 \(hoja "S"\)/)
+		assert.throws(() => read(buildXlsx({ sheetXml: iso, workbookXml: workbookS })), {
+			code: 'CELL_INVALID',
+			message: /Fecha inválida en A1 \(hoja "S"\)/,
+		})
 		const serial = withCell('<c r="C1" s="1"><v>1e300</v></c>')
-		assert.throws(
-			() => read(buildXlsx({ sheetXml: serial, stylesXml: dateStyles, workbookXml: workbookS })),
-			/Fecha inválida en C1 \(hoja "S"\): "1e300"/,
-		)
+		assert.throws(() => read(buildXlsx({ sheetXml: serial, stylesXml: dateStyles, workbookXml: workbookS })), {
+			code: 'CELL_INVALID',
+			message: /Fecha inválida en C1 \(hoja "S"\): "1e300"/,
+		})
 	})
 
 	test('lectura: una columna más allá de XFD se rechaza indicando la hoja', () => {
 		for (const ref of ['XFE1', 'ABCD1']) {
 			const sheetXml = withCell(`<c r="${ref}"><v>1</v></c>`)
-			assert.throws(
-				() => read(buildXlsx({ sheetXml, workbookXml: workbookS })),
-				new RegExp(`Referencia de celda inválida en la hoja "S": "${ref}"`),
-			)
+			assert.throws(() => read(buildXlsx({ sheetXml, workbookXml: workbookS })), {
+				code: 'CELL_INVALID',
+				message: new RegExp(`Referencia de celda inválida en la hoja "S": "${ref}"`),
+			})
 		}
 	})
 })
@@ -216,10 +228,10 @@ describe('columnas implícitas al leer', () => {
 			`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}">` +
 			'<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'
 		const sheetXml = `${XML_DECL}<worksheet xmlns="${NS}"><sheetData><row r="1">${'<c><v>1</v></c>'.repeat(MAX_COLS + 1)}</row></sheetData></worksheet>`
-		assert.throws(
-			() => read(buildXlsx({ sheetXml, workbookXml })),
-			new RegExp(`La fila 1 de la hoja "S" tiene más de ${MAX_COLS} columnas`),
-		)
+		assert.throws(() => read(buildXlsx({ sheetXml, workbookXml })), {
+			code: 'CELL_INVALID',
+			message: new RegExp(`La fila 1 de la hoja "S" tiene más de ${MAX_COLS} columnas`),
+		})
 	})
 })
 
@@ -235,15 +247,18 @@ describe('partes que faltan al leer', () => {
 	}
 
 	test('una hoja cuya parte falta rompe la lectura', () => {
-		assert.throws(
-			() => read(without(libro(), 'xl/worksheets/sheet1.xml')),
-			/Falta la parte "xl\/worksheets\/sheet1.xml" de la hoja "S"/,
-		)
+		assert.throws(() => read(without(libro(), 'xl/worksheets/sheet1.xml')), {
+			code: 'WORKBOOK_INVALID',
+			message: /Falta la parte "xl\/worksheets\/sheet1.xml" de la hoja "S"/,
+		})
 	})
 
 	test('una parte de estilos o de cadenas declarada que falta rompe la lectura', () => {
 		for (const part of ['xl/styles.xml', 'xl/sharedStrings.xml']) {
-			assert.throws(() => read(without(libro(), part)), new RegExp(`Falta la parte "${part}" que declara el libro`))
+			assert.throws(() => read(without(libro(), part)), {
+				code: 'WORKBOOK_INVALID',
+				message: new RegExp(`Falta la parte "${part}" que declara el libro`),
+			})
 		}
 	})
 })

@@ -1,3 +1,4 @@
+export { type ErrorCode, isMinixlsxError, MinixlsxError } from './errors.ts'
 export { type InvalidSheetNamesMode, MAX_PART_SIZE, type ReadOptions, read, readFile } from './reader.ts'
 export { type CellInput, type CellValue, DEFAULT_MAX_CELLS, type DenseOptions, Sheet } from './sheet.ts'
 export { isSheetNameError, type SheetNameError, type SheetNameRule } from './sheet-name.ts'

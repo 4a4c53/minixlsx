@@ -6,12 +6,12 @@
 //   parte, así que si read() tiene éxito, los datos deben ser idénticos a los del original;
 //   cualquier diferencia son datos a medias (una parte perdida que se ignoró sin avisar).
 // - xml: se altera el texto de una parte y se vuelve a empaquetar. Aquí el resultado puede
-//   cambiar, pero read() solo puede terminar bien o lanzar un `Error` descriptivo; un
+//   cambiar, pero read() solo puede terminar bien o lanzar un `MinixlsxError` descriptivo; un
 //   TypeError o un RangeError de V8 delatan un fallo interno del lector.
 
 import { readFileSync } from 'node:fs'
 
-import { read, Workbook } from '../../src/index.ts'
+import { isMinixlsxError, MinixlsxError, read, Workbook } from '../../src/index.ts'
 import { unzipSync, zipSync } from '../../src/zip.ts'
 
 /** Generador pseudoaleatorio mulberry32: reproducible a partir de una semilla de 32 bits. */
@@ -163,8 +163,9 @@ export function runCase(seed: number, index: number, bases: Buffer[], expected: 
 	try {
 		wb = read(input)
 	} catch (err) {
-		// Solo se aceptan los errores propios del lector, que son `Error` con un mensaje descriptivo.
-		if (err instanceof Error && err.constructor === Error && err.message) return null
+		// Solo se aceptan los errores propios del lector: un MinixlsxError (no un TypeError o
+		// RangeError, aunque lleven código) con un mensaje descriptivo.
+		if (err instanceof MinixlsxError && err.constructor === MinixlsxError && err.message) return null
 		return { index, mode, problem: `read() lanzó ${describeThrown(err)}` }
 	}
 
@@ -174,7 +175,7 @@ export function runCase(seed: number, index: number, bases: Buffer[], expected: 
 		for (const s of wb.sheets) s.toObjects({ maxCells: MAX_CELLS })
 	} catch (err) {
 		// El único error esperable aquí es el límite de maxCells.
-		if (err instanceof RangeError && err.message.includes('maxCells')) return null
+		if (isMinixlsxError(err, 'LIMIT_EXCEEDED') && err.message.includes('maxCells')) return null
 		return { index, mode, problem: `leer los datos lanzó ${describeThrown(err)}` }
 	}
 	if (mode === 'bytes' && got !== expected[base]) {

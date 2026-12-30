@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 
+import { MinixlsxError, rangeError } from './errors.ts'
 import { Sheet } from './sheet.ts'
 import { validateSheetName } from './sheet-name.ts'
 import { colToName, dateToSerial } from './utils.ts'
@@ -25,14 +26,48 @@ export interface WriteOptions {
 export class Workbook {
 	readonly sheets: Sheet[] = []
 
-	/** Crea una hoja y la devuelve. */
-	addSheet(name: string = `Hoja${this.sheets.length + 1}`): Sheet {
-		validateSheetName(
-			name,
-			this.sheets.map((s) => s.name),
-		)
+	/** Crea una hoja y la devuelve. Sin nombre, usa el primer `HojaN` libre. */
+	addSheet(name?: string): Sheet {
+		const names = this.sheets.map((s) => s.name)
+		if (name === undefined) {
+			// Tras removeSheet() el número de hojas ya no basta: con Hoja1 quitada, "Hoja2"
+			// (Hojas + 1) podía chocar con una que sigue en el libro.
+			const taken = new Set(names.map((n) => n.toLowerCase()))
+			let n = this.sheets.length + 1
+			while (taken.has(`hoja${n}`)) n++
+			name = `Hoja${n}`
+		}
+		validateSheetName(name, names)
 		const sheet = new Sheet(name)
 		this.sheets.push(sheet)
+		return sheet
+	}
+
+	/**
+	 * Quita una hoja del libro y la devuelve. Acepta el nombre (sin distinguir mayúsculas)
+	 * o el índice desde 0, igual que `sheet()`, y lanza un `RangeError` si no existe.
+	 * Las fórmulas de otras hojas que la mencionan no se modifican.
+	 */
+	removeSheet(nameOrIndex: string | number): Sheet {
+		return this.sheets.splice(this.#requireIndex(nameOrIndex), 1)[0]
+	}
+
+	/**
+	 * Cambia el nombre de una hoja y la devuelve. El nombre nuevo cumple las mismas reglas
+	 * que en `addSheet`; cambiar solo mayúsculas y minúsculas del propio nombre está
+	 * permitido. Lanza un `RangeError` si la hoja no existe. Las fórmulas que mencionan el
+	 * nombre anterior no se modifican.
+	 */
+	renameSheet(nameOrIndex: string | number, newName: string): Sheet {
+		const index = this.#requireIndex(nameOrIndex)
+		validateSheetName(
+			newName,
+			this.sheets.filter((_, i) => i !== index).map((s) => s.name),
+		)
+		const sheet = this.sheets[index]
+		// `name` es de solo lectura para quien usa la librería: el libro es quien garantiza
+		// que el nombre nuevo es válido y único, así que solo se cambia desde aquí.
+		;(sheet as { name: string }).name = newName
 		return sheet
 	}
 
@@ -45,9 +80,25 @@ export class Workbook {
 	 * mayúsculas, igual que hace Excel y que la propia validación de unicidad de `addSheet`.
 	 */
 	sheet(nameOrIndex: string | number): Sheet | null {
-		if (typeof nameOrIndex === 'number') return this.sheets[nameOrIndex] ?? null
+		return this.sheets[this.#indexOf(nameOrIndex)] ?? null
+	}
+
+	/** Índice de la hoja con ese nombre o índice, o -1 si no existe. */
+	#indexOf(nameOrIndex: string | number): number {
+		if (typeof nameOrIndex === 'number') {
+			return Number.isInteger(nameOrIndex) && nameOrIndex >= 0 && nameOrIndex < this.sheets.length ? nameOrIndex : -1
+		}
 		const wanted = nameOrIndex.toLowerCase()
-		return this.sheets.find((s) => s.name.toLowerCase() === wanted) ?? null
+		return this.sheets.findIndex((s) => s.name.toLowerCase() === wanted)
+	}
+
+	#requireIndex(nameOrIndex: string | number): number {
+		const index = this.#indexOf(nameOrIndex)
+		if (index < 0) {
+			const which = typeof nameOrIndex === 'number' ? `con índice ${nameOrIndex}` : `llamada "${nameOrIndex}"`
+			throw rangeError('SHEET_NOT_FOUND', `No existe ninguna hoja ${which}`)
+		}
+		return index
 	}
 
 	/** Serializa el libro a un Buffer .xlsx. */
@@ -74,7 +125,10 @@ export const STYLE_DATETIME = 2
 function dateSerial(d: Date, ref: string): number {
 	const serial = dateToSerial(d)
 	if (serial < 0) {
-		throw new RangeError(`La celda ${ref} contiene una fecha anterior a 1899-12-30, que Excel no puede representar`)
+		throw rangeError(
+			'CELL_INVALID',
+			`La celda ${ref} contiene una fecha anterior a 1899-12-30, que Excel no puede representar`,
+		)
 	}
 	return serial
 }
@@ -170,7 +224,7 @@ function stylesXml(): string {
 }
 
 function buildXlsx(wb: Workbook, { compressionLevel }: WriteOptions): Buffer {
-	if (!wb.sheets.length) throw new Error('El libro necesita al menos una hoja')
+	if (!wb.sheets.length) throw new MinixlsxError('WORKBOOK_EMPTY', 'El libro necesita al menos una hoja')
 
 	// Defensa en profundidad: addSheet() ya valida, pero wb.sheets es mutable desde fuera
 	// (p. ej. wb.sheets.push(...)), así que la escritura vuelve a comprobar las mismas reglas.
