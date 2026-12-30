@@ -172,13 +172,15 @@ describe('resolución de rutas del paquete', () => {
 		assert.equal(read(buildXlsx({ workbookXml, sheetXml })).sheet('S')?.cell('A1'), 7)
 	})
 
-	test('una hoja cuya relación no resuelve queda vacía en vez de romper la lectura', () => {
+	test('una hoja cuya relación no resuelve rompe la lectura en vez de quedar vacía', () => {
+		// Antes se devolvía una hoja vacía sin error: datos a medias que el llamador no podía detectar.
 		const workbookXml =
 			`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}">` +
 			'<sheets><sheet name="S" sheetId="1" r:id="rId99"/></sheets></workbook>'
-		const wb = read(buildXlsx({ workbookXml, sheetXml: worksheet('') }))
-		assert.deepEqual(wb.sheetNames, ['S'])
-		assert.equal(wb.sheet('S')?.rowCount, 0)
+		assert.throws(
+			() => read(buildXlsx({ workbookXml, sheetXml: worksheet('') })),
+			/La hoja "S" no tiene una relación válida con su contenido/,
+		)
 	})
 
 	test('los nombres de hoja se desescapan al leer', () => {

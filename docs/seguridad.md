@@ -71,6 +71,46 @@ cubren en `test/security.test.ts`.
 - **Arreglo.** `Object.fromEntries()` define propiedades propias, así que la cabecera queda
   como clave normal y el prototipo es siempre `Object.prototype`.
 
+### 6. Atributos con `>` dentro del valor
+
+- [x] **Verificado y corregido.**
+- **Problema.** `elements()` cerraba la etiqueta en el primer `>`, aunque XML lo admite dentro
+  de un valor de atributo. Con `<c r="A1" foo="/>"><v>1</v></c>` el `/>` del valor se tomaba
+  como auto-cierre y A1 se leía vacía, sin error. Además `attr()` buscaba el nombre del
+  atributo en toda la cadena, así que en `<c x=' r="C1"' r="A1">` la celda acababa en C1.
+- **Arreglo.** `elements()` salta los valores entrecomillados al buscar el `>` de cierre, y
+  una comilla sin cerrar lanza `XML malformado: etiqueta <c> sin cerrar`. `attr()` recorre
+  los pares `nombre="valor"` en orden y deja de buscar ante una sintaxis inválida. La
+  lectura de una hoja de 200 000 filas tarda lo mismo que antes.
+
+### 7. `formatCode` sin límite de longitud
+
+- [x] **Verificado y corregido.**
+- **Problema.** `isDateFormatCode` aplica tres regex sobre el `formatCode`. Con una entrada
+  como `[[[[…` sin cerrar, cada intento reexploraba el resto: 10 000 caracteres tardaban
+  142 ms, 20 000 519 ms y 40 000 1,5 s.
+- **Arreglo.** Los códigos de más de 255 caracteres (el máximo de Excel) no se analizan y
+  sus celdas se leen como números. 200 000 caracteres se leen ahora en unos milisegundos.
+
+### 8. Fuzzing de `read()`
+
+- [x] **Añadido.**
+- **Prueba.** `test/fuzz.test.ts` genera libros corruptos a partir de tres válidos (uno de
+  minixlsx y los dos de `test/fixtures`). La mitad altera bytes del ZIP ya comprimido; como el
+  CRC protege el contenido, si `read()` termina bien los datos deben ser idénticos al
+  original. La otra mitad altera el texto de una parte XML y vuelve a empaquetar; ahí
+  `read()` solo puede terminar bien o lanzar un `Error` propio, nunca un `TypeError` ni un
+  `RangeError` interno. Los casos corren en un hilo aparte vigilado: si uno deja de avanzar
+  10 s, el test falla con su número. En la CI se ejecutan 2 000 casos con semilla fija (unos
+  2 s); `FUZZ_RUNS` y `FUZZ_SEED` permiten buscar más a fondo.
+- **Hallazgos, ya corregidos.** Una hoja cuya parte faltaba en el ZIP se leía vacía sin
+  error, y sin la parte de estilos las fechas se leían como números: datos a medias. Un
+  número no finito, una fecha ilegible y una columna más allá de XFD lanzaban un
+  `TypeError` o `RangeError` sin indicar la celda. Tras los arreglos, 300 000 casos con
+  varias semillas no encuentran ningún fallo.
+- **LibreOffice.** El job `LibreOffice` de la CI convierte a CSV con LibreOffice sin interfaz
+  varios libros escritos por minixlsx y compara cada celda (`test/interop/libreoffice.ts`).
+
 ## Revisado y sin hallazgos
 
 - **XXE / billion laughs.** No hay parser XML genérico; solo se reconocen las cinco
@@ -89,14 +129,5 @@ cubren en `test/security.test.ts`.
   `Map` de partes descomprimidas y las cadenas XML. Un archivo legítimo de cientos de MB
   puede necesitar varias veces su tamaño. Documentar el consumo esperado y valorar una
   lectura por partes (`sheets: [...]` en `ReadOptions`) que descomprima solo lo necesario.
-- [ ] **`isDateFormatCode`** aplica tres regex sobre el `formatCode`. Están acotadas por el
-  atributo, pero un `formatCode` de varios MB sigue siendo posible. Limitar la longitud
-  del atributo a un valor razonable (Excel admite 255 caracteres).
-- [ ] **Atributos con `>` dentro del valor** rompen el escáner (igual que rompían las regex
-  anteriores). Excel no los produce, pero un archivo manipulado sí. Hacer que `elements()`
-  salte los valores entrecomillados al buscar el `>` de cierre.
-- [ ] **Fuzzing.** Añadir una prueba de fuzzing ligera (mutación aleatoria de bytes de un
-  `.xlsx` válido) que compruebe que `read()` siempre lanza `Error` y nunca cuelga ni
-  devuelve datos parciales sin error.
 - [ ] **`readFile(path)` y `writeFile(path)`** aceptan cualquier ruta. Es lo esperado en una
   librería, pero conviene documentar que la validación de rutas corresponde al llamador.
