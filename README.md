@@ -166,6 +166,12 @@ interface ReadOptions {
 	invalidSheetNames?: 'error' | 'preserve' // default: 'error'
 	maxDecompressedSize?: number // default: 1 GiB
 }
+
+class MinixlsxError extends Error {
+	readonly code: ErrorCode
+}
+isMinixlsxError(err: unknown, code?: ErrorCode): err is MinixlsxError
+isSheetNameError(err: unknown): err is SheetNameError // code 'SHEET_NAME', plus `rule`
 ```
 
 ---
@@ -242,6 +248,38 @@ Reading a workbook throws a descriptive error instead of silently producing corr
 - A cell reference, sheet name, date value, or XML character reference is malformed, or an element is left unclosed.
 - A `<row r>` is not a valid row number, a cell's `r` does not belong to the row that contains it, or a shared-string index points past the table.
 
+### Error codes
+
+Every error minixlsx throws carries a stable `code`, so you can tell errors apart without matching their message. Errors that were already a `TypeError` or `RangeError` still are, and they also pass `err instanceof MinixlsxError`; the rest are `MinixlsxError`.
+
+```ts
+import { isMinixlsxError, read } from 'minixlsx'
+
+try {
+	read(upload)
+} catch (err) {
+	if (isMinixlsxError(err, 'LIMIT_EXCEEDED')) return reply(413)
+	if (isMinixlsxError(err)) return reply(400, err.code)
+	throw err
+}
+```
+
+| Code | Meaning |
+| --- | --- |
+| `ZIP_CORRUPT` | The ZIP container is damaged or truncated. |
+| `ZIP_UNSUPPORTED` | The ZIP uses something minixlsx doesn't support (ZIP64, another compression method). |
+| `XML_MALFORMED` | An XML part is malformed. |
+| `WORKBOOK_INVALID` | A part or relationship the workbook needs is missing, or it has no sheets. |
+| `CELL_INVALID` | A row or cell in the file is invalid, or a value can't be written to Excel (`NaN`, invalid `Date`, a date before 1899-12-30). |
+| `SHEET_NAME` | A sheet name breaks Excel's rules. `isSheetNameError(err)` also exposes the `rule`. |
+| `SHEET_NOT_FOUND` | No sheet has that name or index (`removeSheet`, `renameSheet`). |
+| `LIMIT_EXCEEDED` | A size limit of minixlsx or of the format is exceeded (decompression budget, part size, `maxCells`, ZIP entry count). |
+| `INVALID_ARGUMENT` | An argument or option is invalid (cell reference, coordinates, `compressionLevel`, `maxCells`). |
+| `WORKBOOK_EMPTY` | The workbook has no sheets to write. |
+| `NOT_IMPLEMENTED` | The option exists but isn't implemented yet (`invalidSheetNames: 'preserve'`). |
+
+When minixlsx wraps another error, such as a zlib failure or the sheet-name error behind a read failure, the original is kept in `err.cause`.
+
 ### Hardening against untrusted files
 
 minixlsx is designed to be safe to point at files uploaded by third parties:
@@ -254,7 +292,7 @@ minixlsx is designed to be safe to point at files uploaded by third parties:
 
 ### Sheet names
 
-Sheet name rules (empty name, >31 characters, invalid characters, case-insensitive duplicates) are centralized and shared by every code path that produces or names a `Sheet`: `Workbook.addSheet`, `Workbook.renameSheet`, reading, and writing (writing re-checks defensively, since `Workbook.sheets` is a mutable array). `Workbook.sheet(name)` is case-insensitive too, matching Excel and the uniqueness rule. The errors thrown by these checks can be told apart from other errors with the exported `isSheetNameError(err)` guard, which also exposes the broken `rule`.
+Sheet name rules (empty name, >31 characters, invalid characters, case-insensitive duplicates) are centralized and shared by every code path that produces or names a `Sheet`: `Workbook.addSheet`, `Workbook.renameSheet`, reading, and writing (writing re-checks defensively, since `Workbook.sheets` is a mutable array). `Workbook.sheet(name)` is case-insensitive too, matching Excel and the uniqueness rule. The errors thrown by these checks have the code `SHEET_NAME`, and the exported `isSheetNameError(err)` guard also exposes the broken `rule`, including when `read()` reports a bad name in a file.
 
 `removeSheet()` and `renameSheet()` take a name (case-insensitive) or a 0-based index, like `sheet()`, return the sheet, and throw a `RangeError` when no sheet matches. `renameSheet()` lets a sheet change only the case of its own name. Neither rewrites formulas: a formula such as `Old!A1` in another sheet keeps the old name, and Excel shows `#REF!` for it once the sheet is gone or renamed.
 

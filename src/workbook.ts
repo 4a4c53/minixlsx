@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 
+import { MinixlsxError, rangeError } from './errors.ts'
 import { Sheet } from './sheet.ts'
 import { validateSheetName } from './sheet-name.ts'
 import { colToName, dateToSerial } from './utils.ts'
@@ -95,7 +96,7 @@ export class Workbook {
 		const index = this.#indexOf(nameOrIndex)
 		if (index < 0) {
 			const which = typeof nameOrIndex === 'number' ? `con índice ${nameOrIndex}` : `llamada "${nameOrIndex}"`
-			throw new RangeError(`No existe ninguna hoja ${which}`)
+			throw rangeError('SHEET_NOT_FOUND', `No existe ninguna hoja ${which}`)
 		}
 		return index
 	}
@@ -124,7 +125,10 @@ export const STYLE_DATETIME = 2
 function dateSerial(d: Date, ref: string): number {
 	const serial = dateToSerial(d)
 	if (serial < 0) {
-		throw new RangeError(`La celda ${ref} contiene una fecha anterior a 1899-12-30, que Excel no puede representar`)
+		throw rangeError(
+			'CELL_INVALID',
+			`La celda ${ref} contiene una fecha anterior a 1899-12-30, que Excel no puede representar`,
+		)
 	}
 	return serial
 }
@@ -220,7 +224,7 @@ function stylesXml(): string {
 }
 
 function buildXlsx(wb: Workbook, { compressionLevel }: WriteOptions): Buffer {
-	if (!wb.sheets.length) throw new Error('El libro necesita al menos una hoja')
+	if (!wb.sheets.length) throw new MinixlsxError('WORKBOOK_EMPTY', 'El libro necesita al menos una hoja')
 
 	// Defensa en profundidad: addSheet() ya valida, pero wb.sheets es mutable desde fuera
 	// (p. ej. wb.sheets.push(...)), así que la escritura vuelve a comprobar las mismas reglas.

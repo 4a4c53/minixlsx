@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 
+import { MinixlsxError } from './errors.ts'
 import { shiftFormula } from './formula.ts'
-import { isSheetNameError } from './sheet-name.ts'
+import { isSheetNameError, sheetNameError } from './sheet-name.ts'
 import { colToName, MAX_COLS, MAX_ROWS, nameToCol, serialToDate } from './utils.ts'
 import { Workbook } from './workbook.ts'
 import { attr, decodeText, elements, firstElement, stripElements, unesc } from './xml.ts'
@@ -173,7 +174,7 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 		if (rAttr != null) {
 			rowNum = /^\d+$/.test(rAttr) ? +rAttr : Number.NaN
 			if (!(rowNum >= 1 && rowNum <= MAX_ROWS)) {
-				throw new Error(`Fila inválida en la hoja "${sheet.name}": r="${rAttr}"`)
+				throw new MinixlsxError('CELL_INVALID', `Fila inválida en la hoja "${sheet.name}": r="${rAttr}"`)
 			}
 		}
 		// Sin `r` en el <row>, la primera celda fija la fila con su propio número (si lo trae);
@@ -188,25 +189,33 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				const m = /^([A-Za-z]{1,3})(\d*)$/.exec(rawRef)
 				// Una columna más allá de XFD hacía que nameToCol lanzara un RangeError sin la hoja ni la celda.
 				col = m ? columnOrZero(m[1]) : 0
-				if (!m || col === 0) throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+				if (!m || col === 0) {
+					throw new MinixlsxError('CELL_INVALID', `Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+				}
 				if (m[2]) {
 					const cellRow = +m[2]
 					if (!rowFixed && lastCol === 0) {
 						if (!(cellRow >= 1 && cellRow <= MAX_ROWS)) {
-							throw new Error(`Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
+							throw new MinixlsxError('CELL_INVALID', `Referencia de celda inválida en la hoja "${sheet.name}": "${rawRef}"`)
 						}
 						rowNum = cellRow
 					} else if (cellRow !== rowNum) {
 						// Excel no lo produce, pero un archivo manipulado puede situar `<c r="A5">` dentro de
 						// `<row r="1">`; antes se tomaba la fila del <row> y se ignoraba la de la celda.
-						throw new Error(`La celda "${rawRef}" no pertenece a la fila ${rowNum} de la hoja "${sheet.name}"`)
+						throw new MinixlsxError(
+							'CELL_INVALID',
+							`La celda "${rawRef}" no pertenece a la fila ${rowNum} de la hoja "${sheet.name}"`,
+						)
 					}
 				}
 			} else {
 				col = lastCol + 1
 				// Sin `r`, cada <c> ocupa la columna siguiente; pasada XFD, colToName lanzaba un RangeError sin contexto.
 				if (col > MAX_COLS) {
-					throw new Error(`La fila ${rowNum} de la hoja "${sheet.name}" tiene más de ${MAX_COLS} columnas`)
+					throw new MinixlsxError(
+						'CELL_INVALID',
+						`La fila ${rowNum} de la hoja "${sheet.name}" tiene más de ${MAX_COLS} columnas`,
+					)
 				}
 			}
 			lastCol = col
@@ -225,7 +234,10 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 				if (vText != null) {
 					const idx = /^\d+$/.test(vText) ? +vText : Number.NaN
 					if (!(idx < sst.length)) {
-						throw new Error(`Índice de cadena compartida fuera de rango en ${ref} (hoja "${sheet.name}"): "${vText}"`)
+						throw new MinixlsxError(
+							'CELL_INVALID',
+							`Índice de cadena compartida fuera de rango en ${ref} (hoja "${sheet.name}"): "${vText}"`,
+						)
 					}
 					value = sst[idx]
 				}
@@ -240,14 +252,14 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 			} else if (vText != null) {
 				const n = Number(vText)
 				if (!Number.isFinite(n)) {
-					throw new Error(`Valor numérico inválido en ${ref} (hoja "${sheet.name}"): "${vText}"`)
+					throw new MinixlsxError('CELL_INVALID', `Valor numérico inválido en ${ref} (hoja "${sheet.name}"): "${vText}"`)
 				}
 				value = dateStyles.has(style) ? serialToDate(n, epoch1904) : n
 			}
 			// Una fecha ISO ilegible (t="d") o un serial fuera del rango de Date: antes llegaba a
 			// setCellAt y fallaba con un TypeError de escritura que no decía qué celda era.
 			if (value instanceof Date && Number.isNaN(value.getTime())) {
-				throw new Error(`Fecha inválida en ${ref} (hoja "${sheet.name}"): "${vText}"`)
+				throw new MinixlsxError('CELL_INVALID', `Fecha inválida en ${ref} (hoja "${sheet.name}"): "${vText}"`)
 			}
 
 			let formula = f?.inner.length ? unesc(f.inner) : null
@@ -272,7 +284,8 @@ function parseSheetXml(xml: string, sheet: Sheet, sst: string[], dateStyles: Set
 export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workbook {
 	const { invalidSheetNames = 'error', maxDecompressedSize = MAX_TOTAL_SIZE } = opts
 	if (invalidSheetNames === 'preserve') {
-		throw new Error(
+		throw new MinixlsxError(
+			'NOT_IMPLEMENTED',
 			'invalidSheetNames: "preserve" todavía no está implementado en minixlsx. ' +
 				'Use "error" (predeterminado) o consulte el roadmap del proyecto.',
 		)
@@ -285,7 +298,10 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 		const part = files.get(name)
 		if (!part) return null
 		if (part.length > MAX_PART_SIZE) {
-			throw new Error(`La parte "${name}" supera el tamaño máximo admitido (${MAX_PART_SIZE} bytes)`)
+			throw new MinixlsxError(
+				'LIMIT_EXCEEDED',
+				`La parte "${name}" supera el tamaño máximo admitido (${MAX_PART_SIZE} bytes)`,
+			)
 		}
 		return stripElementPrefixes(part.toString('utf8'))
 	}
@@ -302,7 +318,7 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 	}
 
 	const wbXml = getXml(wbPath)
-	if (!wbXml) throw new Error('El archivo no contiene un libro de Excel válido')
+	if (!wbXml) throw new MinixlsxError('WORKBOOK_INVALID', 'El archivo no contiene un libro de Excel válido')
 	const wbDir = dirname(wbPath)
 	const relsXml = getXml(resolvePath(wbDir, `_rels/${wbPath.split('/').pop()}.rels`))
 	const rels = parseRels(relsXml, wbDir)
@@ -322,7 +338,7 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 	const declaredXml = (path: string | null, fallback: string): string | null => {
 		if (path == null) return getXml(resolvePath(wbDir, fallback))
 		const xml = getXml(path)
-		if (xml == null) throw new Error(`Falta la parte "${path}" que declara el libro`)
+		if (xml == null) throw new MinixlsxError('WORKBOOK_INVALID', `Falta la parte "${path}" que declara el libro`)
 		return xml
 	}
 
@@ -341,15 +357,24 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 		try {
 			sheet = wb.addSheet(decodedName)
 		} catch (err) {
-			const rule = isSheetNameError(err) ? ` [regla: ${err.rule}]` : ''
-			const reason = err instanceof Error ? err.message : String(err)
-			throw new Error(`Hoja inválida en el índice ${index} ("${decodedName}")${rule}: ${reason}`)
+			// addSheet() solo lanza errores de nombre de hoja; se conservan su código y su regla
+			// y se añade la posición de la hoja en el libro.
+			if (!isSheetNameError(err)) throw err
+			throw sheetNameError(
+				err.rule,
+				new MinixlsxError(
+					'SHEET_NAME',
+					`Hoja inválida en el índice ${index} ("${decodedName}") [regla: ${err.rule}]: ${err.message}`,
+					{ cause: err },
+				),
+			)
 		}
 		// Una hoja sin su parte se leía como vacía y sin error: el llamador recibía datos a medias.
 		const sheetPath = rId ? (rels.get(rId) ?? null) : null
 		const sheetXml = getXml(sheetPath)
 		if (sheetXml == null) {
-			throw new Error(
+			throw new MinixlsxError(
+				'WORKBOOK_INVALID',
 				sheetPath == null
 					? `La hoja "${decodedName}" no tiene una relación válida con su contenido`
 					: `Falta la parte "${sheetPath}" de la hoja "${decodedName}"`,
@@ -357,7 +382,7 @@ export function read(data: Buffer | Uint8Array, opts: ReadOptions = {}): Workboo
 		}
 		parseSheetXml(sheetXml, sheet, sst, dateStyles, epoch1904)
 	}
-	if (!wb.sheets.length) throw new Error('El libro no contiene hojas')
+	if (!wb.sheets.length) throw new MinixlsxError('WORKBOOK_INVALID', 'El libro no contiene hojas')
 	return wb
 }
 

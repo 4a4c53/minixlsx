@@ -1,3 +1,4 @@
+import { rangeError, typeError } from './errors.ts'
 import { colToName, MAX_COLS, MAX_ROWS, parseRef } from './utils.ts'
 
 /**
@@ -32,9 +33,9 @@ interface CellData {
  */
 function normalizeFormula(formula: string | null | undefined): string | null {
 	if (formula == null || formula === '') return null
-	if (typeof formula !== 'string') throw new TypeError('La fórmula debe ser una cadena')
+	if (typeof formula !== 'string') throw typeError('CELL_INVALID', 'La fórmula debe ser una cadena')
 	const body = formula.startsWith('=') ? formula.slice(1) : formula
-	if (!body.length) throw new TypeError(`Fórmula vacía: "${formula}"`)
+	if (!body.length) throw typeError('CELL_INVALID', `Fórmula vacía: "${formula}"`)
 	return body
 }
 
@@ -74,7 +75,7 @@ export class Sheet {
 	/** Asigna un valor por coordenadas (fila y columna desde 1). */
 	setCellAt(row: number, col: number, value: CellInput): this {
 		if (!Number.isInteger(row) || row < 1 || row > MAX_ROWS || !Number.isInteger(col) || col < 1 || col > MAX_COLS) {
-			throw new RangeError(`Coordenadas de celda inválidas: fila ${row}, columna ${col}`)
+			throw rangeError('INVALID_ARGUMENT', `Coordenadas de celda inválidas: fila ${row}, columna ${col}`)
 		}
 		let cell: CellData
 		if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
@@ -83,10 +84,10 @@ export class Sheet {
 			cell = { formula: null, value: value ?? null }
 		}
 		if (typeof cell.value === 'number' && !Number.isFinite(cell.value)) {
-			throw new TypeError(`Valor numérico no representable en Excel: ${cell.value}`)
+			throw typeError('CELL_INVALID', `Valor numérico no representable en Excel: ${cell.value}`)
 		}
 		if (cell.value instanceof Date && Number.isNaN(cell.value.getTime())) {
-			throw new TypeError('Fecha inválida (Invalid Date) no representable en Excel')
+			throw typeError('CELL_INVALID', 'Fecha inválida (Invalid Date) no representable en Excel')
 		}
 		let cols = this._rows.get(row)
 		if (cell.value == null && !cell.formula) {
@@ -170,11 +171,12 @@ export class Sheet {
 
 	/** @internal Rechaza materializar un rango denso mayor que `maxCells`. */
 	_checkDense(maxCells: number): void {
-		if (!(maxCells > 0)) throw new RangeError('maxCells debe ser un número positivo')
+		if (!(maxCells > 0)) throw rangeError('INVALID_ARGUMENT', 'maxCells debe ser un número positivo')
 		this._bounds()
 		const cells = this._maxRow * this._maxCol
 		if (cells > maxCells) {
-			throw new RangeError(
+			throw rangeError(
+				'LIMIT_EXCEEDED',
 				`La hoja "${this.name}" ocupa ${this._maxRow} filas × ${this._maxCol} columnas (${cells} celdas), ` +
 					`por encima del límite de ${maxCells}. Use cellAt() o eleve la opción maxCells si el tamaño es legítimo.`,
 			)

@@ -9,10 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Every error minixlsx throws has a stable `code` (`ZIP_CORRUPT`, `XML_MALFORMED`,
+  `CELL_INVALID`, `SHEET_NAME`, `LIMIT_EXCEEDED`, …), so callers no longer need to match
+  messages. New exports: `MinixlsxError`, `isMinixlsxError(err, code?)` and the
+  `ErrorCode` type. The README lists every code.
+- `TypeError` and `RangeError` errors keep their class and also pass
+  `err instanceof MinixlsxError`. When minixlsx wraps another error, it keeps it in `cause`.
 - `Workbook.removeSheet(nameOrIndex)` and `Workbook.renameSheet(nameOrIndex, newName)`.
   Both take a name (case-insensitive) or a 0-based index, return the sheet and throw a
   `RangeError` when no sheet matches. The new name follows the same rules as `addSheet()`.
   Formulas that mention the sheet are not rewritten.
+
+### Changed
+
+- Errors that were plain `Error` are now `MinixlsxError`, so their `name` is
+  `MinixlsxError` and they have an enumerable `code`. `instanceof Error` still holds and
+  messages are unchanged.
+- A sheet-name error from `read()` now passes `isSheetNameError()`, with its `rule`, and
+  keeps the original error in `cause`.
 
 ### Fixed
 

@@ -38,8 +38,8 @@ describe('isSheetNameError', () => {
 			assert.fail('debería haber lanzado')
 		} catch (err) {
 			assert.ok(isSheetNameError(err))
-			assert.deepEqual(Object.keys(err), ['rule'])
-			assert.equal(JSON.stringify(err), '{"rule":"duplicate"}')
+			assert.deepEqual(Object.keys(err), ['code', 'rule'])
+			assert.equal(JSON.stringify(err), '{"code":"SHEET_NAME","rule":"duplicate"}')
 		}
 	})
 })

@@ -3,6 +3,8 @@
 // Import de espacio de nombres: un import con nombre de crc32 fallaría al cargar en Node < 22.2.
 import * as zlib from 'node:zlib'
 
+import { MinixlsxError, rangeError } from './errors.ts'
+
 export interface ZipEntry {
 	data: Buffer
 	name: string
@@ -58,10 +60,10 @@ export interface ZipOptions {
 /** Empaqueta entradas en un ZIP. */
 export function zipSync(files: ZipEntry[], { level = 6 }: ZipOptions = {}): Buffer {
 	if (!Number.isInteger(level) || level < 0 || level > 9) {
-		throw new RangeError(`Nivel de compresión inválido: ${level}. Debe ser un entero de 0 a 9`)
+		throw rangeError('INVALID_ARGUMENT', `Nivel de compresión inválido: ${level}. Debe ser un entero de 0 a 9`)
 	}
 	if (files.length > 0xffff) {
-		throw new RangeError('No se pueden empaquetar más de 65535 entradas en un ZIP (requeriría ZIP64)')
+		throw rangeError('LIMIT_EXCEEDED', 'No se pueden empaquetar más de 65535 entradas en un ZIP (requeriría ZIP64)')
 	}
 
 	const { time, date } = dosDateTime()
@@ -71,9 +73,9 @@ export function zipSync(files: ZipEntry[], { level = 6 }: ZipOptions = {}): Buff
 
 	for (const { name, data } of files) {
 		const nameBuf = Buffer.from(name, 'utf8')
-		if (nameBuf.length > 0xffff) throw new RangeError(`Nombre de entrada ZIP demasiado largo: "${name}"`)
+		if (nameBuf.length > 0xffff) throw rangeError('LIMIT_EXCEEDED', `Nombre de entrada ZIP demasiado largo: "${name}"`)
 		if (data.length > ZIP64_MAGIC) {
-			throw new RangeError(`La entrada "${name}" supera el límite de 4 GB de ZIP (requeriría ZIP64)`)
+			throw rangeError('LIMIT_EXCEEDED', `La entrada "${name}" supera el límite de 4 GB de ZIP (requeriría ZIP64)`)
 		}
 		const crc = crc32(data)
 		// Con nivel 0 se guarda tal cual: deflate solo añadiría cabeceras de bloque.
@@ -130,7 +132,7 @@ export function zipSync(files: ZipEntry[], { level = 6 }: ZipOptions = {}): Buff
 export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buffer> {
 	const { maxEntrySize = MAX_ENTRY_SIZE, maxTotalSize = MAX_TOTAL_SIZE } = opts
 	if (!(maxEntrySize > 0) || !(maxTotalSize > 0))
-		throw new RangeError('Los límites de descompresión deben ser positivos')
+		throw rangeError('INVALID_ARGUMENT', 'Los límites de descompresión deben ser positivos')
 	let total = 0
 	let eocd = -1
 	const stop = Math.max(0, buf.length - 22 - 65_535)
@@ -140,17 +142,19 @@ export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buf
 			break
 		}
 	}
-	if (eocd < 0) throw new Error('No es un ZIP válido: falta el registro EOCD')
+	if (eocd < 0) throw new MinixlsxError('ZIP_CORRUPT', 'No es un ZIP válido: falta el registro EOCD')
 
 	const count = buf.readUInt16LE(eocd + 10)
-	if (count === 0xffff) throw new Error('Archivos ZIP64 no soportados')
+	if (count === 0xffff) throw new MinixlsxError('ZIP_UNSUPPORTED', 'Archivos ZIP64 no soportados')
 	let ptr = buf.readUInt32LE(eocd + 16)
-	if (ptr === ZIP64_MAGIC) throw new Error('Archivos ZIP64 no soportados')
+	if (ptr === ZIP64_MAGIC) throw new MinixlsxError('ZIP_UNSUPPORTED', 'Archivos ZIP64 no soportados')
 	const files = new Map<string, Buffer>()
 
 	for (let i = 0; i < count; i++) {
-		if (ptr + 46 > buf.length) throw new Error('Directorio central corrupto: registro fuera de rango')
-		if (buf.readUInt32LE(ptr) !== 0x02014b50) throw new Error('Directorio central corrupto')
+		if (ptr + 46 > buf.length) {
+			throw new MinixlsxError('ZIP_CORRUPT', 'Directorio central corrupto: registro fuera de rango')
+		}
+		if (buf.readUInt32LE(ptr) !== 0x02014b50) throw new MinixlsxError('ZIP_CORRUPT', 'Directorio central corrupto')
 
 		const method = buf.readUInt16LE(ptr + 10)
 		const crc = buf.readUInt32LE(ptr + 16)
@@ -162,26 +166,31 @@ export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buf
 		const localOff = buf.readUInt32LE(ptr + 42)
 
 		if (csize === ZIP64_MAGIC || usize === ZIP64_MAGIC || localOff === ZIP64_MAGIC) {
-			throw new Error('Archivos ZIP64 no soportados (entradas > 4 GB)')
+			throw new MinixlsxError('ZIP_UNSUPPORTED', 'Archivos ZIP64 no soportados (entradas > 4 GB)')
 		}
 		if (usize > maxEntrySize) {
-			throw new Error('Entrada ZIP demasiado grande: posible bomba de descompresión')
+			throw new MinixlsxError('LIMIT_EXCEEDED', 'Entrada ZIP demasiado grande: posible bomba de descompresión')
 		}
 		if (total + usize > maxTotalSize) {
-			throw new Error('El contenido descomprimido supera el límite total: posible bomba de descompresión')
+			throw new MinixlsxError(
+				'LIMIT_EXCEEDED',
+				'El contenido descomprimido supera el límite total: posible bomba de descompresión',
+			)
 		}
-		if (ptr + 46 + nameLen > buf.length) throw new Error('Directorio central corrupto: nombre fuera de rango')
+		if (ptr + 46 + nameLen > buf.length) {
+			throw new MinixlsxError('ZIP_CORRUPT', 'Directorio central corrupto: nombre fuera de rango')
+		}
 		const name = buf.toString('utf8', ptr + 46, ptr + 46 + nameLen)
-		if (files.has(name)) throw new Error(`Entrada ZIP duplicada: "${name}"`)
+		if (files.has(name)) throw new MinixlsxError('ZIP_CORRUPT', `Entrada ZIP duplicada: "${name}"`)
 
 		if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50) {
-			throw new Error(`Encabezado local corrupto para "${name}"`)
+			throw new MinixlsxError('ZIP_CORRUPT', `Encabezado local corrupto para "${name}"`)
 		}
 		// Los tamaños de nombre/extra del encabezado local pueden diferir de los del directorio central.
 		const lNameLen = buf.readUInt16LE(localOff + 26)
 		const lExtraLen = buf.readUInt16LE(localOff + 28)
 		const start = localOff + 30 + lNameLen + lExtraLen
-		if (start < 0 || start + csize > buf.length) throw new Error(`Datos truncados para "${name}"`)
+		if (start < 0 || start + csize > buf.length) throw new MinixlsxError('ZIP_CORRUPT', `Datos truncados para "${name}"`)
 		const raw = buf.subarray(start, start + csize)
 
 		let data: Buffer
@@ -191,16 +200,26 @@ export function unzipSync(buf: Buffer, opts: UnzipOptions = {}): Map<string, Buf
 				// (que un archivo malicioso puede falsear): nunca se expande más allá del presupuesto.
 				data = zlib.inflateRawSync(raw, { maxOutputLength: Math.min(maxEntrySize, maxTotalSize - total) })
 			} catch (err) {
-				throw new Error(`No se pudo descomprimir "${name}": ${err instanceof Error ? err.message : String(err)}`)
+				// zlib corta la salida al llegar a maxOutputLength: eso es el presupuesto, no un archivo roto.
+				const overBudget = (err as { code?: unknown }).code === 'ERR_BUFFER_TOO_LARGE'
+				throw new MinixlsxError(
+					overBudget ? 'LIMIT_EXCEEDED' : 'ZIP_CORRUPT',
+					`No se pudo descomprimir "${name}": ${err instanceof Error ? err.message : String(err)}`,
+					{ cause: err },
+				)
 			}
 		} else if (method === 0) {
 			data = Buffer.from(raw)
 		} else {
-			throw new Error(`Método de compresión no soportado: ${method}`)
+			throw new MinixlsxError('ZIP_UNSUPPORTED', `Método de compresión no soportado: ${method}`)
 		}
 
-		if (data.length !== usize) throw new Error(`Tamaño declarado incorrecto para "${name}": el archivo está corrupto`)
-		if (crc32(data) !== crc) throw new Error(`CRC inválido para "${name}": el archivo está corrupto`)
+		if (data.length !== usize) {
+			throw new MinixlsxError('ZIP_CORRUPT', `Tamaño declarado incorrecto para "${name}": el archivo está corrupto`)
+		}
+		if (crc32(data) !== crc) {
+			throw new MinixlsxError('ZIP_CORRUPT', `CRC inválido para "${name}": el archivo está corrupto`)
+		}
 		total += data.length
 
 		files.set(name, data)

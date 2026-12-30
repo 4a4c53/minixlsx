@@ -1,12 +1,14 @@
 // Conversiones de referencias A1 y fechas seriales de Excel.
 
+import { rangeError } from './errors.ts'
+
 /** Límites reales de una hoja de Excel (filas 1..1048576, columnas A..XFD). */
 export const MAX_ROWS = 1_048_576
 export const MAX_COLS = 16_384
 
 /** 1 → "A", 27 → "AA" */
 export function colToName(n: number): string {
-	if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new RangeError(`Columna inválida: ${n}`)
+	if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw rangeError('INVALID_ARGUMENT', `Columna inválida: ${n}`)
 	let s = ''
 	while (n > 0) {
 		const r = (n - 1) % 26
@@ -21,20 +23,22 @@ export function nameToCol(s: string): number {
 	let n = 0
 	for (const ch of s.toUpperCase()) {
 		const v = ch.charCodeAt(0) - 64
-		if (v < 1 || v > 26) throw new RangeError(`Nombre de columna inválido: ${s}`)
+		if (v < 1 || v > 26) throw rangeError('INVALID_ARGUMENT', `Nombre de columna inválido: ${s}`)
 		n = n * 26 + v
-		if (n > MAX_COLS) throw new RangeError(`Nombre de columna inválido: ${s}`)
+		if (n > MAX_COLS) throw rangeError('INVALID_ARGUMENT', `Nombre de columna inválido: ${s}`)
 	}
-	if (n < 1) throw new RangeError(`Nombre de columna inválido: ${s}`)
+	if (n < 1) throw rangeError('INVALID_ARGUMENT', `Nombre de columna inválido: ${s}`)
 	return n
 }
 
 /** "B3" → { row: 3, col: 2 } */
 export function parseRef(ref: string): { row: number; col: number } {
 	const m = /^([A-Za-z]+)(\d+)$/.exec(String(ref).trim())
-	if (!m) throw new RangeError(`Referencia de celda inválida: ${ref}`)
+	if (!m) throw rangeError('INVALID_ARGUMENT', `Referencia de celda inválida: ${ref}`)
 	const row = +m[2]
-	if (!Number.isInteger(row) || row < 1 || row > MAX_ROWS) throw new RangeError(`Referencia de celda inválida: ${ref}`)
+	if (!Number.isInteger(row) || row < 1 || row > MAX_ROWS) {
+		throw rangeError('INVALID_ARGUMENT', `Referencia de celda inválida: ${ref}`)
+	}
 	return { row, col: nameToCol(m[1]) }
 }
 
