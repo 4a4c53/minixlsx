@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+This release hardens `read()` against hand-crafted files. Files that read wrongly
+or slowly without an error now read correctly or throw an `Error` that names the
+cell and the sheet. A sheet, styles or shared-strings part that the workbook
+declares but the file lacks now makes `read()` throw instead of reading as empty.
+
 ### Security
 
 - A `>` or `/>` inside an attribute value no longer ends the tag when reading. A
@@ -166,7 +173,8 @@ your application reads files that come from users or other third parties.
 Versions 0.2.0 and earlier were published before this changelog existed. See the
 `v0.2.0` and `v0.1.1` tags for their contents.
 
-[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/4a4c53/minixlsx/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/4a4c53/minixlsx/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/4a4c53/minixlsx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/4a4c53/minixlsx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/4a4c53/minixlsx/compare/v0.2.0...v0.3.0
