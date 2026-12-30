@@ -58,7 +58,7 @@ describe('parser XML lineal (anti-ReDoS)', () => {
 		const n = 32_000
 		const buf = buildXlsx(sheetWith('<row r="1">'.repeat(n)))
 		const start = performance.now()
-		assert.throws(() => read(buf), /XML malformado: falta <\/row>/)
+		assert.throws(() => read(buf), { code: 'XML_MALFORMED', message: /XML malformado: falta <\/row>/ })
 		const elapsed = performance.now() - start
 		assert.ok(elapsed < 500, `${n} filas sin cerrar tardaron ${elapsed}ms; ¿volvió un patrón cuadrático?`)
 	})
@@ -67,7 +67,7 @@ describe('parser XML lineal (anti-ReDoS)', () => {
 		const sst = `${XML_DECL}<sst xmlns="${NS}">${'<si><t>x</t>'.repeat(20_000)}</sst>`
 		const buf = buildXlsx(sheetWith(''), { sharedStringsXml: sst })
 		const start = performance.now()
-		assert.throws(() => read(buf), /XML malformado: falta <\/si>/)
+		assert.throws(() => read(buf), { code: 'XML_MALFORMED', message: /XML malformado: falta <\/si>/ })
 		assert.ok(performance.now() - start < 500)
 	})
 
@@ -124,7 +124,10 @@ describe('parser XML lineal (anti-ReDoS)', () => {
 	})
 
 	test('una comilla sin cerrar en una etiqueta falla con un error descriptivo', () => {
-		assert.throws(() => [...elements('<row r="1><c/></row>', 'row')], /XML malformado: etiqueta <row> sin cerrar/)
+		assert.throws(() => [...elements('<row r="1><c/></row>', 'row')], {
+			code: 'XML_MALFORMED',
+			message: /XML malformado: etiqueta <row> sin cerrar/,
+		})
 	})
 
 	test('attr() no confunde el contenido de un valor con otro atributo', () => {
@@ -181,11 +184,11 @@ describe('entidades XML', () => {
 	})
 
 	test('una referencia numérica fuera de Unicode lanza un error descriptivo, no un RangeError crudo', () => {
-		assert.throws(() => unesc('&#x110000;'), /Entidad XML inválida: &#x110000;/)
-		assert.throws(() => unesc('&#99999999999999999999;'), /Entidad XML inválida/)
+		assert.throws(() => unesc('&#x110000;'), { code: 'XML_MALFORMED', message: /Entidad XML inválida: &#x110000;/ })
+		assert.throws(() => unesc('&#99999999999999999999;'), { code: 'XML_MALFORMED', message: /Entidad XML inválida/ })
 		const sst = `${XML_DECL}<sst xmlns="${NS}"><si><t>&#x110000;</t></si></sst>`
 		const buf = buildXlsx(sheetWith('<row r="1"><c r="A1" t="s"><v>0</v></c></row>'), { sharedStringsXml: sst })
-		assert.throws(() => read(buf), /Entidad XML inválida/)
+		assert.throws(() => read(buf), { code: 'XML_MALFORMED', message: /Entidad XML inválida/ })
 	})
 })
 
@@ -200,22 +203,31 @@ describe('límites de descompresión', () => {
 		])
 		assert.equal(unzipSync(zipped).size, 3)
 		assert.equal(unzipSync(zipped, { maxTotalSize: 300_000 }).size, 3)
-		assert.throws(() => unzipSync(zipped, { maxTotalSize: 250_000 }), /supera el límite total/)
-		assert.throws(() => unzipSync(zipped, { maxEntrySize: 50_000 }), /demasiado grande/)
+		assert.throws(() => unzipSync(zipped, { maxTotalSize: 250_000 }), {
+			code: 'LIMIT_EXCEEDED',
+			message: /supera el límite total/,
+		})
+		assert.throws(() => unzipSync(zipped, { maxEntrySize: 50_000 }), {
+			code: 'LIMIT_EXCEEDED',
+			message: /demasiado grande/,
+		})
 	})
 
 	test('un tamaño declarado falso no elude el límite: zlib acota la salida real', () => {
 		const zipped = Buffer.from(zipSync([{ data: big('z'), name: 'z' }]))
 		const central = zipped.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
 		zipped.writeUInt32LE(10, central + 24) // usize declarado: 10 bytes (real: 100 000)
-		assert.throws(() => unzipSync(zipped, { maxTotalSize: 1000 }), /No se pudo descomprimir/)
-		assert.throws(() => unzipSync(zipped), /Tamaño declarado incorrecto/)
+		assert.throws(() => unzipSync(zipped, { maxTotalSize: 1000 }), {
+			code: 'LIMIT_EXCEEDED',
+			message: /No se pudo descomprimir/,
+		})
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /Tamaño declarado incorrecto/ })
 	})
 
 	test('read() expone el presupuesto mediante maxDecompressedSize', () => {
 		const buf = buildXlsx(sheetWith('<row r="1"><c r="A1"><v>1</v></c></row>'))
 		assert.equal(read(buf).sheet('S')?.cell('A1'), 1)
-		assert.throws(() => read(buf, { maxDecompressedSize: 500 }), /límite total/)
+		assert.throws(() => read(buf, { maxDecompressedSize: 500 }), { code: 'LIMIT_EXCEEDED', message: /límite total/ })
 	})
 })
 
@@ -224,9 +236,9 @@ describe('materialización densa acotada', () => {
 		const s = new Workbook().addSheet('Lejana')
 		s.setCellAt(1, 1, 'h')
 		s.setCellAt(5000, 5000, 'x') // 25 M celdas, por encima del límite predeterminado (20 M)
-		assert.throws(() => s.toRows(), /Lejana.*25000000.*maxCells/)
-		assert.throws(() => s.toObjects(), /límite/)
-		assert.throws(() => s.toRows({ maxCells: 0 }), RangeError)
+		assert.throws(() => s.toRows(), { code: 'LIMIT_EXCEEDED', message: /Lejana.*25000000.*maxCells/ })
+		assert.throws(() => s.toObjects(), { code: 'LIMIT_EXCEEDED', message: /límite/ })
+		assert.throws(() => s.toRows({ maxCells: 0 }), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 		const rows = s.toRows({ maxCells: Number.POSITIVE_INFINITY })
 		assert.equal(rows.length, 5000)
 		assert.equal(rows[4999][4999], 'x')
@@ -247,7 +259,7 @@ describe('materialización densa acotada', () => {
 		const s = read(buf).sheet('S')
 		assert.ok(s)
 		assert.equal(s.cellAt(1_048_576, 16_384), 1)
-		assert.throws(() => s.toRows(), RangeError)
+		assert.throws(() => s.toRows(), { code: 'LIMIT_EXCEEDED', name: 'RangeError' })
 	})
 })
 

@@ -37,10 +37,14 @@ describe('removeSheet', () => {
 	test('lanza un RangeError si la hoja no existe y no cambia el libro', () => {
 		const wb = bookWith('A', 'B')
 		for (const missing of ['Z', 2, -1, 0.5, Number.NaN]) {
-			assert.throws(() => wb.removeSheet(missing), RangeError, `no lanzó para ${String(missing)}`)
+			assert.throws(
+				() => wb.removeSheet(missing),
+				{ code: 'SHEET_NOT_FOUND', name: 'RangeError' },
+				`no lanzó para ${String(missing)}`,
+			)
 		}
-		assert.throws(() => wb.removeSheet('Z'), /No existe ninguna hoja llamada "Z"/)
-		assert.throws(() => wb.removeSheet(5), /No existe ninguna hoja con índice 5/)
+		assert.throws(() => wb.removeSheet('Z'), { code: 'SHEET_NOT_FOUND', message: /No existe ninguna hoja llamada "Z"/ })
+		assert.throws(() => wb.removeSheet(5), { code: 'SHEET_NOT_FOUND', message: /No existe ninguna hoja con índice 5/ })
 		assert.deepEqual(wb.sheetNames, ['A', 'B'])
 	})
 
@@ -48,7 +52,7 @@ describe('removeSheet', () => {
 		const wb = bookWith('A')
 		wb.removeSheet('A')
 		assert.deepEqual(wb.sheetNames, [])
-		assert.throws(() => wb.toBuffer(), /al menos una hoja/)
+		assert.throws(() => wb.toBuffer(), { code: 'WORKBOOK_EMPTY', message: /al menos una hoja/ })
 	})
 
 	test('addSheet() sin nombre no repite el de una hoja que sigue en el libro', () => {
@@ -119,8 +123,11 @@ describe('renameSheet', () => {
 
 	test('lanza un RangeError si la hoja no existe', () => {
 		const wb = bookWith('A')
-		assert.throws(() => wb.renameSheet('Z', 'Nueva'), /No existe ninguna hoja llamada "Z"/)
-		assert.throws(() => wb.renameSheet(1, 'Nueva'), RangeError)
+		assert.throws(() => wb.renameSheet('Z', 'Nueva'), {
+			code: 'SHEET_NOT_FOUND',
+			message: /No existe ninguna hoja llamada "Z"/,
+		})
+		assert.throws(() => wb.renameSheet(1, 'Nueva'), { code: 'SHEET_NOT_FOUND', name: 'RangeError' })
 		assert.deepEqual(wb.sheetNames, ['A'])
 	})
 

@@ -42,7 +42,7 @@ describe('zipSync', () => {
 
 	test('zip: no admite más de 65535 entradas', () => {
 		const many = Array.from({ length: 65_536 }, (_, i) => ({ data: Buffer.alloc(0), name: `f${i}` }))
-		assert.throws(() => zipSync(many), RangeError)
+		assert.throws(() => zipSync(many), { code: 'LIMIT_EXCEEDED', name: 'RangeError' })
 	})
 })
 
@@ -56,13 +56,13 @@ describe('nivel de compresión de zipSync', () => {
 	})
 
 	test('un nivel inválido lanza RangeError', () => {
-		assert.throws(() => zipSync([], { level: 10 }), RangeError)
+		assert.throws(() => zipSync([], { level: 10 }), { code: 'INVALID_ARGUMENT', name: 'RangeError' })
 	})
 })
 
 describe('unzipSync', () => {
 	test('unzip: rechaza datos que no son ZIP', () => {
-		assert.throws(() => unzipSync(Buffer.from('esto no es un zip, obviamente')), /ZIP/)
+		assert.throws(() => unzipSync(Buffer.from('esto no es un zip, obviamente')), { code: 'ZIP_CORRUPT', message: /ZIP/ })
 	})
 
 	const CENTRAL_SIG = Buffer.from([0x50, 0x4b, 0x01, 0x02])
@@ -71,21 +71,21 @@ describe('unzipSync', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const dataStart = zipped.indexOf(Buffer.from('hola mundo'))
 		zipped[dataStart] ^= 0xff // corrompe un byte de los datos comprimidos/almacenados
-		assert.throws(() => unzipSync(zipped), /CRC inválido/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /CRC inválido/ })
 	})
 
 	test('unzip: rechaza marcadores ZIP64 (>4 GB) con error explícito', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt32LE(0xffffffff, p + 20) // csize a la firma reservada de ZIP64
-		assert.throws(() => unzipSync(zipped), /ZIP64/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_UNSUPPORTED', message: /ZIP64/ })
 	})
 
 	test('unzip: rechaza un tamaño comprimido que excede los datos disponibles', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt32LE(50_000_000, p + 20) // csize mucho mayor que el archivo real
-		assert.throws(() => unzipSync(zipped), /truncados/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /truncados/ })
 	})
 
 	test('unzip: rechaza entradas duplicadas', () => {
@@ -93,27 +93,27 @@ describe('unzipSync', () => {
 			{ data: Buffer.from('uno'), name: 'a.txt' },
 			{ data: Buffer.from('dos'), name: 'a.txt' },
 		])
-		assert.throws(() => unzipSync(zipped), /duplicada/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /duplicada/ })
 	})
 	test('unzip: rechaza un método de compresión que no sea store ni deflate', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt16LE(99, p + 10) // 99 no es ni 0 (store) ni 8 (deflate)
-		assert.throws(() => unzipSync(zipped), /Método de compresión no soportado: 99/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_UNSUPPORTED', message: /Método de compresión no soportado: 99/ })
 	})
 
 	test('unzip: rechaza un desplazamiento de encabezado local que no apunta a uno', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt32LE(999_999, p + 42) // fuera del archivo
-		assert.throws(() => unzipSync(zipped), /Encabezado local corrupto/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /Encabezado local corrupto/ })
 	})
 
 	test('unzip: rechaza una entrada cuyo tamaño declarado sería una bomba de descompresión', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('hola mundo'), name: 'a.txt' }]))
 		const p = zipped.indexOf(CENTRAL_SIG)
 		zipped.writeUInt32LE(2 ** 31, p + 24) // 2 GiB descomprimidos declarados, por encima del techo
-		assert.throws(() => unzipSync(zipped), /bomba de descompresión/)
+		assert.throws(() => unzipSync(zipped), { code: 'LIMIT_EXCEEDED', message: /bomba de descompresión/ })
 	})
 
 	test('unzip: envuelve el fallo de inflado indicando la entrada afectada', () => {
@@ -122,7 +122,7 @@ describe('unzipSync', () => {
 		const zipped = Buffer.from(zipSync([{ data: Buffer.from('x'.repeat(5000)), name: 'a.txt' }]))
 		zipped[40] ^= 0xff
 		zipped[41] ^= 0xff
-		assert.throws(() => unzipSync(zipped), /No se pudo descomprimir "a\.txt"/)
+		assert.throws(() => unzipSync(zipped), { code: 'ZIP_CORRUPT', message: /No se pudo descomprimir "a\.txt"/ })
 	})
 
 	test('unzip: acepta un archivo sin entradas', () => {

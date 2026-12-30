@@ -26,9 +26,12 @@ describe('tipos de celda al leer', () => {
 
 	test('t="s" con índice fuera de rango o no numérico es un archivo corrupto', () => {
 		const fuera = worksheet('<row r="1"><c r="A1" t="s"><v>99</v></c></row>')
-		assert.throws(() => readA1(fuera, { sharedStringsXml: SST }), /fuera de rango en A1 \(hoja "S"\): "99"/)
+		assert.throws(() => readA1(fuera, { sharedStringsXml: SST }), {
+			code: 'CELL_INVALID',
+			message: /fuera de rango en A1 \(hoja "S"\): "99"/,
+		})
 		const noNum = worksheet('<row r="1"><c r="A1" t="s"><v>abc</v></c></row>')
-		assert.throws(() => readA1(noNum, { sharedStringsXml: SST }), /fuera de rango/)
+		assert.throws(() => readA1(noNum, { sharedStringsXml: SST }), { code: 'CELL_INVALID', message: /fuera de rango/ })
 	})
 
 	test('t="str" devuelve el resultado cacheado de una fórmula como texto', () => {
@@ -61,7 +64,7 @@ describe('tipos de celda al leer', () => {
 
 	test('t="d" con contenido no parseable se rechaza en vez de guardar Invalid Date', () => {
 		const xml = worksheet('<row r="1"><c r="A1" t="d"><v>no-es-una-fecha</v></c></row>')
-		assert.throws(() => readA1(xml), /Fecha inválida/)
+		assert.throws(() => readA1(xml), { code: 'CELL_INVALID', message: /Fecha inválida/ })
 	})
 
 	test('sin atributo t se interpreta como número', () => {
@@ -177,10 +180,10 @@ describe('resolución de rutas del paquete', () => {
 		const workbookXml =
 			`${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}">` +
 			'<sheets><sheet name="S" sheetId="1" r:id="rId99"/></sheets></workbook>'
-		assert.throws(
-			() => read(buildXlsx({ workbookXml, sheetXml: worksheet('') })),
-			/La hoja "S" no tiene una relación válida con su contenido/,
-		)
+		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml: worksheet('') })), {
+			code: 'WORKBOOK_INVALID',
+			message: /La hoja "S" no tiene una relación válida con su contenido/,
+		})
 	})
 
 	test('los nombres de hoja se desescapan al leer', () => {
@@ -195,12 +198,15 @@ describe('resolución de rutas del paquete', () => {
 describe('contenedores no válidos', () => {
 	test('un zip sin libro se rechaza', () => {
 		const buf = zipSync([{ data: Buffer.from('nada'), name: 'basura.txt' }])
-		assert.throws(() => read(buf), /no contiene un libro de Excel válido/)
+		assert.throws(() => read(buf), { code: 'WORKBOOK_INVALID', message: /no contiene un libro de Excel válido/ })
 	})
 
 	test('un libro sin hojas se rechaza', () => {
 		const workbookXml = `${XML_DECL}<workbook xmlns="${NS}" xmlns:r="${NSR}"><sheets/></workbook>`
-		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml: worksheet('') })), /no contiene hojas/)
+		assert.throws(() => read(buildXlsx({ workbookXml, sheetXml: worksheet('') })), {
+			code: 'WORKBOOK_INVALID',
+			message: /no contiene hojas/,
+		})
 	})
 })
 
@@ -241,20 +247,26 @@ describe('elementos con prefijo de namespace', () => {
 
 describe('referencias de fila y celda corruptas', () => {
 	test('un <row r> no numérico o fuera del rango de Excel se rechaza nombrando la hoja', () => {
-		assert.throws(
-			() => readA1(worksheet('<row r="abc"><c r="A1"><v>1</v></c></row>')),
-			/Fila inválida en la hoja "S": r="abc"/,
-		)
-		assert.throws(
-			() => readA1(worksheet('<row r="0"><c r="A1"><v>1</v></c></row>')),
-			/Fila inválida en la hoja "S": r="0"/,
-		)
-		assert.throws(() => readA1(worksheet('<row r="1048577"><c><v>1</v></c></row>')), /Fila inválida/)
+		assert.throws(() => readA1(worksheet('<row r="abc"><c r="A1"><v>1</v></c></row>')), {
+			code: 'CELL_INVALID',
+			message: /Fila inválida en la hoja "S": r="abc"/,
+		})
+		assert.throws(() => readA1(worksheet('<row r="0"><c r="A1"><v>1</v></c></row>')), {
+			code: 'CELL_INVALID',
+			message: /Fila inválida en la hoja "S": r="0"/,
+		})
+		assert.throws(() => readA1(worksheet('<row r="1048577"><c><v>1</v></c></row>')), {
+			code: 'CELL_INVALID',
+			message: /Fila inválida/,
+		})
 	})
 
 	test('una celda cuya referencia no coincide con su <row> se rechaza', () => {
 		const xml = worksheet('<row r="1"><c r="A5"><v>1</v></c></row>')
-		assert.throws(() => readA1(xml), /La celda "A5" no pertenece a la fila 1 de la hoja "S"/)
+		assert.throws(() => readA1(xml), {
+			code: 'CELL_INVALID',
+			message: /La celda "A5" no pertenece a la fila 1 de la hoja "S"/,
+		})
 	})
 
 	test('una referencia de celda sin número de fila toma la fila del <row>', () => {
@@ -282,8 +294,14 @@ describe('referencias de fila y celda corruptas', () => {
 
 	test('en un <row> sin r, una celda posterior con otra fila se rechaza', () => {
 		const xml = worksheet('<row><c r="A2"><v>1</v></c><c r="B3"><v>2</v></c></row>')
-		assert.throws(() => readA1(xml), /La celda "B3" no pertenece a la fila 2 de la hoja "S"/)
-		assert.throws(() => readA1(worksheet('<row><c r="A0"><v>1</v></c></row>')), /Referencia de celda inválida/)
+		assert.throws(() => readA1(xml), {
+			code: 'CELL_INVALID',
+			message: /La celda "B3" no pertenece a la fila 2 de la hoja "S"/,
+		})
+		assert.throws(() => readA1(worksheet('<row><c r="A0"><v>1</v></c></row>')), {
+			code: 'CELL_INVALID',
+			message: /Referencia de celda inválida/,
+		})
 	})
 
 	test('un atributo r vacío en fila o celda equivale a no tenerlo', () => {

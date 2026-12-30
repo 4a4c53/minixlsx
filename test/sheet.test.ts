@@ -171,11 +171,14 @@ describe('acceso a celdas y fórmulas', () => {
 	})
 
 	test('una fórmula que solo contiene = se rechaza', () => {
-		assert.throws(() => newSheet().setCell('A1', { formula: '=' }), TypeError)
+		assert.throws(() => newSheet().setCell('A1', { formula: '=' }), { code: 'CELL_INVALID', name: 'TypeError' })
 	})
 
 	test('una fórmula que no es una cadena se rechaza', () => {
-		assert.throws(() => newSheet().setCell('A1', { formula: 42 as unknown as string }), TypeError)
+		assert.throws(() => newSheet().setCell('A1', { formula: 42 as unknown as string }), {
+			code: 'CELL_INVALID',
+			name: 'TypeError',
+		})
 	})
 
 	test('una fórmula vacía, null o undefined equivale a no tener fórmula', () => {
@@ -326,6 +329,6 @@ describe('búsqueda de hojas en el libro', () => {
 		const wb = new Workbook()
 		const s = wb.addSheet('A')
 		wb.sheets.push(s) // salta la validación de addSheet
-		assert.throws(() => wb.toBuffer(), /Ya existe una hoja/)
+		assert.throws(() => wb.toBuffer(), { code: 'SHEET_NAME', message: /Ya existe una hoja/ })
 	})
 })
