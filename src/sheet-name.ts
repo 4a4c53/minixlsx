@@ -1,5 +1,5 @@
 // Reglas de nombre de hoja de Excel, centralizadas para que creación, lectura y
-// escritura las compartan. Un futuro método de renombrado también debería usarlas.
+// escritura las compartan. Workbook.renameSheet también las usa.
 
 export const MAX_SHEET_NAME_LENGTH = 31
 export const INVALID_SHEET_NAME_CHARS = /[\\/?*[\]:]/

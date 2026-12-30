@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Workbook.removeSheet(nameOrIndex)` and `Workbook.renameSheet(nameOrIndex, newName)`.
+  Both take a name (case-insensitive) or a 0-based index, return the sheet and throw a
+  `RangeError` when no sheet matches. The new name follows the same rules as `addSheet()`.
+  Formulas that mention the sheet are not rewritten.
+
+### Fixed
+
+- `addSheet()` without a name picks the first free `HojaN` name instead
+  of one taken by a sheet still in the workbook, which could happen after `removeSheet()`.
+
 ## [0.6.0] - 2026-12-29
 
 This release hardens `read()` against hand-crafted files. Files that read wrongly

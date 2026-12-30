@@ -6,8 +6,8 @@ propuesta; dentro de cada grupo, en orden de prioridad.
 
 ## 0.3 — Completar la API básica
 
-- [ ] **`Workbook.removeSheet(nameOrIndex)`** y **`Workbook.renameSheet(nameOrIndex, newName)`**.
-  `src/sheet-name.ts` ya anticipa el renombrado; debe reutilizar `validateSheetName`.
+- [x] **`Workbook.removeSheet(nameOrIndex)`** y **`Workbook.renameSheet(nameOrIndex, newName)`**.
+  Hecho en `claude/remove-rename-sheet`; el renombrado reutiliza `validateSheetName`.
 - [ ] **`invalidSheetNames: 'preserve'`**, prometido en el README desde 0.2.
 - [ ] **Iteradores dispersos:** `Sheet.rows()` que produzca `[fila, CellValue[]]` solo para
   filas con datos, y `Sheet.cells()` con `{ row, col, value, formula }`. Complementan la
